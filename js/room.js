@@ -5,6 +5,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { prepareBakedRoom, swapPicture, animateRoomFX, loadRocket, loadEmbeddedGltf } from './room_swap.js';
 
 // object name -> [section to open, hover label]
@@ -23,6 +27,21 @@ export const TARGETS = {
 const TARGET = new THREE.Vector3(0.1, 1.0, -0.1);
 const FINAL = new THREE.Vector3(8.2, 6.8, 7.5);
 const START = new THREE.Vector3(30, 24, 28);
+// Bloom: these materials are pushed above 1.0 so only they glow (neon, flames, hologram)
+const GLOW = { FX_Neon_Flow: 1.3, FX_Thruster_Flame: 2.8, FX_Rocket_Flame: 2.6, Swap_Hologram: 1.12, Rocket_Neon_Rocket: 1.4 };
+const BLOOM = { strength: 0.55, radius: 0.4, threshold: 1.0 };
+// The exported flame texture fades to nothing for half its length; in Blender the emission + bloom filled the whole cone.
+// Rebuild it so the flame is visible end to end: soft blue at the root, white-hot at the tip (v runs root -> tip).
+function fullerFlames(mesh, [edge, mid, core]){
+  if (!mesh?.material?.map) return;
+  const c = document.createElement('canvas'); c.width = 8; c.height = 256;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, edge + '66'); g.addColorStop(0.35, mid + 'cc'); g.addColorStop(0.8, core); g.addColorStop(1, core);
+  x.fillStyle = g; x.fillRect(0, 0, 8, 256);
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+  mesh.material.map = t; mesh.material.needsUpdate = true;
+}
+function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
 export async function startRoom(canvas, opts){
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,6 +53,11 @@ export async function startRoom(canvas, opts){
   scene.background = new THREE.Color('#0d0b1f');
   addStars(scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400);
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(TARGET);
   controls.enablePan = false;
@@ -55,11 +79,13 @@ export async function startRoom(canvas, opts){
   try { gltf = await loadRoom('wasm'); } catch (err) { console.warn('wasm Draco failed, using JS decoder', err); gltf = await loadRoom('js'); }
   const room = gltf.scene;
   prepareBakedRoom(room);
+  boostGlow(room);
+  fullerFlames(room.getObjectByName('Thruster_Flames'), ['#5f8cff', '#bcd4ff', '#ffffff']);
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
   scene.add(room);
   let rocketMixer = null;
-  loadRocket(scene).then(m => rocketMixer = m).catch(err => console.warn('rocket', err));
+  loadRocket(scene).then(m => { rocketMixer = m; boostGlow(scene); }).catch(err => console.warn('rocket', err));
 
   // swap in pictures from content/site.json; empty values keep what's baked in
   const sw = opts.swaps || {};
@@ -82,7 +108,7 @@ export async function startRoom(canvas, opts){
 
   function resize(){
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h;
+    renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 58 : w / h < 1.2 ? 46 : 35; camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
@@ -136,7 +162,7 @@ export async function startRoom(canvas, opts){
       }
     }
     controls.update();
-    renderer.render(scene, camera);
+    composer.render(dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
