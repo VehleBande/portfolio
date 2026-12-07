@@ -41,6 +41,49 @@ function fullerFlames(mesh, [edge, mid, core]){
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
   mesh.material.map = t; mesh.material.needsUpdate = true;
 }
+// The neon ring's travelling band: cyan base with a deep blue wave running round it (the export had white + orange)
+function neonBand(root, base, band){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 4;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, base); g.addColorStop(0.36, base); g.addColorStop(0.5, band); g.addColorStop(0.64, base); g.addColorStop(1, base);
+  x.fillStyle = g; x.fillRect(0, 0, 512, 4);
+  root.traverse(o => {
+    if (!o.isMesh || !/^FX_Neon/.test(o.material?.name) || !o.material.map) return;
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
+    o.material.map = t; o.material.needsUpdate = true;
+  });
+}
+// The curved tube light above the bed. The room is baked and unlit, so its light is faked:
+// a glowing strip under the bar (blooms), a warm wash on the wall below it, and a faint light sheet falling into the room.
+// Points trace the bar in room space (Blender metres), measured from the export.
+const TUBE = [[-1.43, 2.6, 1.35], [-1.36, 2.69, 0.99], [-1.24, 2.77, 0.49], [-1.18, 2.775, -0.09], [-1.29, 2.655, -0.84], [-1.4, 2.555, -1.21]];
+function gradTex(stops, w = 4, h = 128, horizontalFade = false){
+  const c = document.createElement('canvas'); c.width = horizontalFade ? 128 : w; c.height = h;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, h);
+  stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, c.width, h);
+  if (horizontalFade) { x.globalCompositeOperation = 'destination-in'; const f = x.createLinearGradient(0, 0, c.width, 0); f.addColorStop(0, '#0000'); f.addColorStop(0.2, '#000f'); f.addColorStop(0.8, '#000f'); f.addColorStop(1, '#0000'); x.fillStyle = f; x.fillRect(0, 0, c.width, h); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function addTubeLight(room){
+  const warm = new THREE.Color('#fff0d8');
+  const curve = new THREE.CatmullRomCurve3(TUBE.map(([x, y, z]) => new THREE.Vector3(x + 0.015, y - 0.045, z)));
+  const strip = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.022, 8), new THREE.MeshBasicMaterial({ color: warm.clone().multiplyScalar(2.4), toneMapped: false }));
+  strip.name = 'Tube_Light_Glow'; room.add(strip);
+  // light sheet: a ribbon hanging from the bar, leaning into the room, bright at the top and fading out
+  const n = 48, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const p = curve.getPoint(i / n);
+    pos.push(p.x, p.y, p.z, p.x + 0.9, p.y - 1.9, p.z); uv.push(i / n, 0, i / n, 1);
+    if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const sheetMat = new THREE.MeshBasicMaterial({ map: gradTex([[0, '#fff0d8'], [0.25, '#ffe2b866'], [1, '#00000000']], 4, 128, true), transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const sheet = new THREE.Mesh(g, sheetMat); sheet.name = 'Tube_Light_Sheet'; room.add(sheet);
+  // warm wash on the wall below the bar
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.9), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#ffe7c4'], [0.35, '#ffe2b855'], [1, '#00000000']], 4, 128, true), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  wash.rotation.y = Math.PI / 2; wash.position.set(-1.465, 1.65, 0.07); wash.name = 'Tube_Light_Wash'; room.add(wash);
+}
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
 export async function startRoom(canvas, opts){
@@ -58,6 +101,7 @@ export async function startRoom(canvas, opts){
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  let focus = null;   // the focus view (see focusOn below)
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(TARGET);
   controls.enablePan = false;
@@ -81,6 +125,8 @@ export async function startRoom(canvas, opts){
   prepareBakedRoom(room);
   boostGlow(room);
   fullerFlames(room.getObjectByName('Thruster_Flames'), ['#5f8cff', '#bcd4ff', '#ffffff']);
+  neonBand(room, '#3cdccc', '#1230c8');
+  addTubeLight(room);
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
   scene.add(room);
@@ -109,6 +155,7 @@ export async function startRoom(canvas, opts){
   function resize(){
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h;
+    if (focus) sizeFocus();
     camera.fov = w / h < 0.8 ? 58 : w / h < 1.2 ? 46 : 35; camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
@@ -126,7 +173,7 @@ export async function startRoom(canvas, opts){
     return clickables.find(c => c.obj === o) || null;
   }
   canvas.addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || focus) return;
     hovered = pick(e);
     canvas.style.cursor = hovered ? 'pointer' : 'grab';
     const r = canvas.getBoundingClientRect();
@@ -136,8 +183,81 @@ export async function startRoom(canvas, opts){
   canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
   canvas.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-    const c = pick(e); if (c) opts.onOpen(TARGETS[c.obj.name][0]);
+    if (focus) return;
+    const c = pick(e); if (!c) return;
+    hovered = null; opts.onHover(null);
+    opts.onOpen(TARGETS[c.obj.name][0]);
+    if (opts.canFocus?.()) focusOn(c.obj);
   });
+
+  // ---------- focus view: the clicked object alone, under studio lights, orbitable in the space the sidebar leaves ----------
+  const fScene = new THREE.Scene();
+  fScene.background = new THREE.Color('#0d0b1f');
+  addStars(fScene);
+  fScene.add(new THREE.HemisphereLight('#c9ccff', '#1a1030', 0.9));            // soft fill
+  const key = new THREE.DirectionalLight('#ffe6cc', 2.6); key.position.set(-3, 4, 5); fScene.add(key);   // warm key
+  const rim = new THREE.DirectionalLight('#7fe0d6', 3.2); rim.position.set(3, 2.5, -5); fScene.add(rim); // cyan rim
+  const fCam = new THREE.PerspectiveCamera(32, 1, 0.01, 400);
+  const fControls = new OrbitControls(fCam, canvas);
+  fControls.enabled = false; fControls.enablePan = false; fControls.enableDamping = true;
+  fControls.autoRotateSpeed = 1.6;
+  fControls.addEventListener('start', () => fControls.autoRotate = false);
+  const studioMat = m => {
+    if (!m.map || m.blending === THREE.AdditiveBlending || m.transparent) return m;
+    return new THREE.MeshStandardMaterial({ map: m.map, color: m.color, roughness: 0.65, metalness: 0, emissive: '#ffffff', emissiveMap: m.map, emissiveIntensity: 0.35, side: m.side });
+  };
+  function plinth(r){
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 20, 128, 128, 128);
+    g.addColorStop(0, '#1d2a52'); g.addColorStop(0.82, '#141a38'); g.addColorStop(0.9, '#7fe0d6'); g.addColorStop(0.93, '#14183300'); g.addColorStop(1, '#0d0b1f00');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; return m;
+  }
+  function fadeSwap(fn){
+    canvas.style.transition = 'opacity .22s'; canvas.style.opacity = '0';
+    setTimeout(() => { fn(); canvas.style.opacity = '1'; }, 230);
+  }
+  function focusOn(obj){
+    fadeSwap(() => {
+      if (focus) fScene.remove(focus.group);
+      obj.updateWorldMatrix(true, true);
+      const clone = obj.clone(true);
+      obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
+      clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
+      const group = new THREE.Group(); group.add(clone);
+      const box = new THREE.Box3().setFromObject(clone), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+      clone.position.sub(mid);
+      const r = Math.max(size.x, size.y, size.z);
+      const p = plinth(Math.max(size.x, size.z) * 0.85 + r * 0.15); p.position.y = -size.y / 2 - r * 0.02; group.add(p);
+      fScene.add(group);
+      const d = r / (2 * Math.tan(THREE.MathUtils.degToRad(fCam.fov) / 2)) * 1.9;
+      fCam.position.set(d * 0.62, d * 0.38, d * 0.68);
+      fControls.target.set(0, 0, 0);
+      fControls.minDistance = d * 0.35; fControls.maxDistance = d * 2.5;
+      fControls.autoRotate = !calm;
+      focus = { group };
+      controls.enabled = false; fControls.enabled = true;
+      canvas.style.cursor = 'grab';
+      sizeFocus();
+    });
+  }
+  function unfocus(){
+    if (!focus) return;
+    fadeSwap(() => {
+      fScene.remove(focus.group); focus = null;
+      fControls.enabled = false; controls.enabled = true;
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
+      glideFrom.copy(camera.position).sub(TARGET).multiplyScalar(1.35).add(TARGET); glideT = 0;   // glide back in to the room
+    });
+  }
+  function sizeFocus(){
+    const w = Math.max(1, canvas.clientWidth - (opts.sidebarWidth?.() || 0)), h = canvas.clientHeight;
+    fCam.aspect = w / h; fCam.updateProjectionMatrix();
+    return [w, h];
+  }
+  let glideT = 1; const glideFrom = new THREE.Vector3(), glideTo = new THREE.Vector3();
 
   // loop
   let running = true, flyT = calm ? 1 : 0;
@@ -161,13 +281,23 @@ export async function startRoom(canvas, opts){
         m.material.color.copy(m.userData.base).multiplyScalar(k * f);
       }
     }
-    controls.update();
-    composer.render(dt);
+    if (focus) {
+      fControls.update();
+      const [w, h] = sizeFocus();
+      renderer.setScissorTest(true); renderer.setScissor(0, 0, w, h); renderer.setViewport(0, 0, w, h);
+      renderer.render(fScene, fCam);
+      renderer.setScissorTest(false);
+    } else {
+      if (glideT < 1) { glideT = Math.min(1, glideT + dt / 0.9); const k = 1 - (1 - glideT) ** 3; glideTo.copy(glideFrom).sub(TARGET).multiplyScalar(1 / 1.35).add(TARGET); camera.position.lerpVectors(glideFrom, glideTo, k); }
+      controls.update();
+      composer.render(dt);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   opts.onReady?.();
   return {
+    focusOn, unfocus,
     pause(){ running = false; },
     resume(){ if (!running) { running = true; clock.getDelta(); requestAnimationFrame(frame); } }
   };

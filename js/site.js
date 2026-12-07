@@ -136,6 +136,8 @@ async function showRoom(){
         h.hidden = false; h.textContent = label; h.style.left = x + 'px'; h.style.top = y + 'px';
       },
       onReady: () => $('#roomLoading').hidden = true,
+      canFocus: () => innerWidth > 760,
+      sidebarWidth: () => $('#drawer').hidden ? 0 : $('#drawer').offsetWidth,
       onProgress: b => $('#roomLoading').textContent = `Loading the room… ${(b / 1048576).toFixed(1)} MB`,
       swaps: SITE.room || {}
     });
@@ -158,9 +160,9 @@ function openSection(target){
   copy.querySelectorAll('video').forEach(v => { v.muted = true; v.play?.().catch(()=>{}); });
   body.append(copy); $('#drawer').hidden = false; $('#roomHint').hidden = true;
 }
-function closeDrawer(){ $('#drawer').hidden = true; }
+function closeDrawer(){ $('#drawer').hidden = true; roomApi?.unfocus(); }
 $('#drawerClose').onclick = closeDrawer;
-document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSection(b.dataset.open));
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { roomApi?.unfocus(); openSection(b.dataset.open); });
 
 $('#enterRoom').onclick = showRoom;
 $('#justScroll').onclick = () => showPage();

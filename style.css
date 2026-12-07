@@ -169,3 +169,5 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offse
 @keyframes blink{from{opacity:0}to{opacity:1}}
 @keyframes power{from{opacity:0;transform:scaleY(.02)}60%{opacity:1;transform:scaleY(1.04)}to{transform:none}}
 .drawer .holo-body{grid-template-columns:1fr}
+.drawer .comm{grid-template-columns:1fr}
+.drawer .comm h2{font-size:clamp(26px,3vw,34px)}
