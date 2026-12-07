@@ -1,0 +1,179 @@
+{
+  "projects": [
+    {
+      "id": "study-buddy-robot",
+      "title": "Study-site mascot robot",
+      "section": "featured",
+      "cover": "images/mascot-robot.jpg",
+      "images": ["images/mascot-robot.jpg"],
+      "video": "images/mascot-rocket.mp4",
+      "summary": "My first fully original character, designed and built in Blender for a study website.",
+      "story": "A book that became a robot. I designed it from scratch as the mascot for a study website that never launched, then rigged it and animated it riding a rocket around the logo, with particle smoke and a dizzy ending.",
+      "tools": ["Blender", "Rigging", "Animation", "Particles"]
+    },
+    {
+      "id": "stylized-bust",
+      "title": "Stylized character bust",
+      "section": "featured",
+      "cover": "images/stylized-bust.jpg",
+      "images": ["images/stylized-bust.jpg"],
+      "summary": "A sculpting study of an original stylized boy.",
+      "story": "Part of learning sculpting: big simple shapes, readable features and appeal over detail.",
+      "tools": ["Blender sculpt"]
+    },
+    {
+      "id": "anvil",
+      "title": "Anvil",
+      "section": "featured",
+      "cover": "images/anvil.jpg",
+      "images": ["images/anvil.jpg"],
+      "summary": "A worn steel prop with PBR texturing.",
+      "story": "A prop study focused on clean hard-surface shapes and believable worn metal.",
+      "tools": ["Blender", "PBR texturing"]
+    },
+    {
+      "id": "car-body",
+      "title": "Car body",
+      "section": "featured",
+      "cover": "images/car-body.jpg",
+      "images": ["images/car-body.jpg"],
+      "summary": "Subdivision surface modelling of a sports car shell.",
+      "story": "An exercise in surface flow: smooth panels, clean edges and panel gaps on a curved body.",
+      "tools": ["Blender", "Subdivision modelling"]
+    },
+    {
+      "id": "revolver",
+      "title": "Revolver",
+      "section": "featured",
+      "cover": "images/revolver.jpg",
+      "images": ["images/revolver.jpg"],
+      "summary": "A hard-surface revolver, because revolvers are cool.",
+      "story": "A hard-surface modelling study of a classic long-barrel revolver.",
+      "tools": ["Blender", "Hard surface"]
+    },
+    {
+      "id": "phone-concept",
+      "title": "Phone concept",
+      "section": "featured",
+      "cover": "images/phone-concept.jpg",
+      "images": ["images/phone-concept.jpg"],
+      "summary": "My own phone design, answering one question: how do you fit more than four cameras and still make it look good?",
+      "story": "A product design exercise. I grouped the lenses into one large circle with smaller satellites, so the camera island reads as a single shape instead of a cluster.",
+      "tools": ["Blender", "Product design"]
+    },
+    {
+      "id": "spectacular-spider-man",
+      "title": "Spectacular Spider-Man character series (fan art)",
+      "section": "commercial",
+      "cover": "images/spidey-swing.jpg",
+      "images": ["images/spidey-swing.jpg", "images/spidey-render.jpg", "images/spidey-clay.jpg", "images/suit-black.jpg", "images/suit-white-spider.jpg", "images/suit-symbiote.jpg", "images/peter.jpg", "images/rhino-scene.jpg", "images/rhino-shaded.jpg", "images/rhino-render.jpg"],
+      "summary": "My biggest project and my first commercial model: about 20 sales at $15, with great reviews.",
+      "story": "The Spectacular Spider-Man is my favourite take on the character, so I set out to bring it into 3D from the show's turnaround sheets. I rebuilt it many times and found that 2D sheets don't fully work in 3D, so I studied anatomy to keep it accurate in its stylized form. Over about two years it grew into a rigged Spider-Man with suit variants, Peter Parker, Rhino, and a scene of Rhino crashing through a wall.",
+      "credit": "Fan art. Based on turnaround sheets by the original artist (credit to be added). Spider-Man and related characters belong to Marvel.",
+      "stats": [
+        { "value": "~20", "label": "sales on CGTrader" },
+        { "value": "$15", "label": "per model" },
+        { "value": "2 yrs", "label": "of iterations" }
+      ],
+      "tools": ["Blender", "Character modelling", "Rigging", "Texturing", "Lighting"]
+    },
+    {
+      "id": "obstacle-dodge",
+      "title": "Obstacle Dodge",
+      "section": "games",
+      "summary": "A dodging game. Player input, collisions and basic game logic.",
+      "tools": ["Unity 6", "C#"]
+    },
+    {
+      "id": "rocket-boost",
+      "title": "Rocket Boost",
+      "section": "games",
+      "summary": "Thrust and land a rocket on a pad. Physics forces, classes and level flow.",
+      "tools": ["Unity 6", "C#", "Physics"]
+    },
+    {
+      "id": "galaxy-strike",
+      "title": "Galaxy Strike",
+      "section": "games",
+      "summary": "An old-school rail shooter with enemy waves. Terrain, Timeline, arrays and coroutines.",
+      "tools": ["Unity 6", "C#", "Timeline"]
+    },
+    {
+      "id": "royal-run",
+      "title": "Royal Run",
+      "section": "games",
+      "summary": "A procedurally generated endless runner. Pickups, character animation and post-processing.",
+      "tools": ["Unity 6", "C#", "Animation"]
+    },
+    {
+      "id": "sharp-shooter",
+      "title": "Sharp Shooter",
+      "section": "games",
+      "summary": "A first-person shooter. NavMesh enemy AI, weapon switching, raycasting and ProBuilder levels.",
+      "tools": ["Unity 6", "C#", "AI", "ProBuilder"]
+    },
+    {
+      "id": "jinx-bust",
+      "title": "Jinx bust (fan art)",
+      "section": "studies",
+      "cover": "images/jinx-bust.jpg",
+      "images": ["images/jinx-bust.jpg"],
+      "summary": "A likeness sculpt study from Arcane reference.",
+      "tools": ["Blender sculpt"]
+    },
+    {
+      "id": "shield",
+      "title": "Captain America's shield (fan art)",
+      "section": "studies",
+      "cover": "images/shield.jpg",
+      "images": ["images/shield.jpg"],
+      "summary": "A quick modelling and shading study.",
+      "tools": ["Blender"]
+    },
+    {
+      "id": "mjolnir",
+      "title": "Mjolnir (fan art)",
+      "section": "studies",
+      "cover": "images/hammer.jpg",
+      "images": ["images/hammer.jpg"],
+      "summary": "A blockout of Thor's hammer.",
+      "tools": ["Blender"]
+    },
+    {
+      "id": "tower",
+      "title": "The tower",
+      "section": "wip",
+      "cover": "images/tower-wip.jpg",
+      "images": ["images/tower-wip.jpg"],
+      "summary": "An otherworldly tower scene, still in blockout.",
+      "tools": ["Blender"]
+    },
+    {
+      "id": "meteor",
+      "title": "Meteor fall",
+      "section": "wip",
+      "cover": "images/meteor-wip.jpg",
+      "images": ["images/meteor-wip.jpg"],
+      "summary": "A meteor animation I'd planned, paused for college. Terrain and meteor are set up.",
+      "tools": ["Blender", "Simulation"]
+    },
+    {
+      "id": "donut",
+      "title": "The donut",
+      "section": "start",
+      "cover": "images/donut.jpg",
+      "images": ["images/donut.jpg"],
+      "summary": "Where it started: the night I realised how cool Blender is.",
+      "tools": ["Blender"]
+    },
+    {
+      "id": "volumetric-room",
+      "title": "Volumetric room",
+      "section": "start",
+      "cover": "images/room-volumetrics.jpg",
+      "images": ["images/room-volumetrics.jpg"],
+      "summary": "My first time playing with volumetric light.",
+      "tools": ["Blender", "Lighting"]
+    }
+  ]
+}

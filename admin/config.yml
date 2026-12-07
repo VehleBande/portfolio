@@ -1,0 +1,97 @@
+# Sveltia CMS settings for the master portal at /admin
+backend:
+  name: github
+  repo: VehleBande/portfolio
+  branch: main
+
+media_folder: images
+public_folder: images
+
+collections:
+  - name: content
+    label: Portfolio
+    files:
+      - name: projects
+        label: Projects
+        file: content/projects.json
+        fields:
+          - name: projects
+            label: Projects
+            label_singular: Project
+            widget: list
+            summary: "{{fields.title}} ({{fields.section}})"
+            fields:
+              - { name: id, label: "Short id (lowercase, dashes)", widget: string }
+              - { name: title, label: Title, widget: string }
+              - name: section
+                label: Where it shows
+                widget: select
+                options:
+                  - { label: "Featured 3D work", value: featured }
+                  - { label: "Studies", value: studies }
+                  - { label: "Worlds in progress", value: wip }
+                  - { label: "Where it started", value: start }
+                  - { label: "Commercial model", value: commercial }
+                  - { label: "Game dev", value: games }
+              - { name: cover, label: Cover image, widget: image, required: false }
+              - { name: images, label: More images, widget: image, multiple: true, required: false }
+              - { name: video, label: Video (mp4), widget: file, required: false }
+              - { name: summary, label: One-line summary, widget: string }
+              - { name: story, label: The story behind it, widget: text, required: false }
+              - { name: credit, label: Credit or note, widget: string, required: false }
+              - { name: tools, label: Tools and skills, widget: list, required: false }
+              - name: stats
+                label: Big numbers
+                widget: list
+                required: false
+                fields:
+                  - { name: value, label: Value, widget: string }
+                  - { name: label, label: Label, widget: string }
+      - name: site
+        label: About me and links
+        file: content/site.json
+        fields:
+          - { name: name, label: Name, widget: string }
+          - { name: handle, label: Handle, widget: string }
+          - { name: role, label: Role, widget: string }
+          - { name: intro, label: Intro line, widget: text }
+          - { name: about, label: About paragraphs, widget: list, field: { name: p, label: Paragraph, widget: text } }
+          - { name: mentoring, label: Mentoring note, widget: text }
+          - name: skills
+            label: Skills
+            widget: list
+            fields:
+              - { name: name, label: Skill, widget: string }
+              - { name: level, label: Level (shown as text), widget: string }
+              - { name: value, label: Bar fill (0 to 100), widget: number, value_type: int, min: 0, max: 100 }
+          - { name: level, label: "Hologram LVL number", widget: string }
+          - { name: class, label: "Hologram class", widget: string }
+          - name: inspirations
+            label: Inspirations
+            widget: object
+            fields:
+              - { name: games, label: Games, widget: list }
+              - { name: stories, label: Stories, widget: list }
+              - { name: films, label: Films and shows, widget: list }
+          - name: learning
+            label: Now learning
+            widget: list
+            fields:
+              - { name: what, label: What, widget: string }
+              - { name: note, label: Note, widget: string }
+          - { name: email, label: Email, widget: string }
+          - { name: cv, label: CV (PDF), widget: file, required: false }
+          - name: links
+            label: Links
+            widget: list
+            fields:
+              - { name: label, label: Label, widget: string }
+              - { name: url, label: URL, widget: string, required: false }
+          - name: room
+            label: Pictures in the 3D room (leave empty to keep the baked one)
+            widget: object
+            fields:
+              - { name: rug, label: Rug pattern (square), widget: image, required: false }
+              - { name: cv, label: CV paper on the clipboard (A4 portrait), widget: image, required: false }
+              - { name: hologram, label: Hologram screen (1860x1000), widget: image, required: false }
+              - { name: collage, label: "Collage pictures, in order: wide banner, tall, tall, big square, small", widget: image, multiple: true, required: false }

@@ -1,0 +1,119 @@
+{
+  "name": "Ayush Garg",
+  "handle": "vehle_bande",
+  "role": "Game developer & 3D artist",
+  "intro": "I'm a Blender artist who wants to build worlds people get lost in. I model, sculpt, rig and texture, and now I'm learning to make it all playable in Unity.",
+  "about": [
+    "I'm in my final year at Thapar, and I've spent the years around college learning almost every corner of Blender: modelling, sculpting, rigging, texturing, shading, lighting, simulation and animation. Geometry nodes are next on my list.",
+    "My biggest project is a stylized Spider-Man character series I worked on for about two years. It taught me anatomy, and it became my first commercial model. I also completed GameDev.tv's Unity 6 3D course and built five small games along the way.",
+    "I'm looking for an internship, in India or remote, as a 3D artist or game developer, where I can learn from people better than me and ship real things."
+  ],
+  "mentoring": "In my college art society I guided juniors through two final animations. The work and credit are theirs; I helped with Blender, planning and feedback.",
+  "skills": [
+    {
+      "name": "Blender",
+      "level": "Comfortable",
+      "value": 60
+    },
+    {
+      "name": "Sculpting",
+      "level": "Learning now",
+      "value": 50
+    },
+    {
+      "name": "Rigging",
+      "level": "Comfortable",
+      "value": 40
+    },
+    {
+      "name": "Texturing",
+      "level": "Comfortable",
+      "value": 40
+    },
+    {
+      "name": "Unity & C#",
+      "level": "Course done",
+      "value": 20
+    },
+    {
+      "name": "Photoshop & Krita",
+      "level": "Some experience",
+      "value": 20
+    },
+    {
+      "name": "Geometry nodes",
+      "level": "Up next",
+      "value": 0
+    }
+  ],
+  "inspirations": {
+    "games": [
+      "Clair Obscur: Expedition 33",
+      "Hollow Knight",
+      "Ghost of Tsushima",
+      "Assassin's Creed III",
+      "Insomniac's Spider-Man",
+      "Nexomon 2",
+      "The Witcher 3 (playing now)"
+    ],
+    "stories": [
+      "Omniscient Reader's Viewpoint",
+      "Lord of the Mysteries",
+      "Attack on Titan",
+      "One Piece",
+      "Naruto",
+      "Steins;Gate"
+    ],
+    "films": [
+      "Interstellar",
+      "Your Name",
+      "The Godfather",
+      "The Lord of the Rings",
+      "Game of Thrones"
+    ]
+  },
+  "learning": [
+    {
+      "what": "Sculpting",
+      "note": "Stylized busts and faces, getting proportions right by eye."
+    },
+    {
+      "what": "Unity",
+      "note": "Taking the course projects further and building something of my own."
+    },
+    {
+      "what": "Geometry nodes",
+      "note": "The one corner of Blender I haven't explored yet."
+    }
+  ],
+  "email": "hello@example.com",
+  "cv": "",
+  "links": [
+    {
+      "label": "ArtStation",
+      "url": "https://www.artstation.com/vehlebande"
+    },
+    {
+      "label": "GitHub",
+      "url": "https://github.com/VehleBande"
+    },
+    {
+      "label": "LinkedIn",
+      "url": ""
+    }
+  ],
+  "class": "Creator",
+  "level": "20",
+  "room": {
+    "rug": "",
+    "cv": "",
+    "hologram": "",
+    "collage": [
+      "images/phone-concept.jpg",
+      "images/stylized-bust.jpg",
+      "images/spidey-render.jpg",
+      "images/mascot-robot.jpg",
+      "images/anvil.jpg"
+    ]
+  }
+}

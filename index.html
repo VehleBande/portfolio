@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayush Garg Portfolio</title>
+<meta name="description" content="Ayush Garg (vehle_bande): game developer and 3D artist. Blender characters, props, sculpts and Unity games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<!-- 1. Intro -->
+<section id="intro" class="intro" aria-label="Introduction">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="intro-text">
+    <p class="hi">Hi, I'm</p>
+    <h1 data-bind="name">Ayush Garg</h1>
+    <p class="role"><span data-bind="role">Game developer &amp; 3D artist</span> <span class="handle">aka <span data-bind="handle">vehle_bande</span></span></p>
+    <p class="lead" data-bind="intro"></p>
+    <div class="intro-actions">
+      <button id="enterRoom" class="btn primary">Enter my room</button>
+      <button id="justScroll" class="btn ghost">Just show me the work</button>
+    </div>
+    <p class="mobile-note">On a phone, the scroll version works best. The room is happiest on a laptop.</p>
+  </div>
+</section>
+
+<!-- 2. 3D room -->
+<section id="room" class="room" aria-label="Interactive 3D room" hidden>
+  <canvas id="roomCanvas"></canvas>
+  <div class="room-bar">
+    <span class="room-name" data-bind="name">Ayush Garg</span>
+    <nav class="room-nav" aria-label="Quick links">
+      <button data-open="work">Work</button>
+      <button data-open="games">Games</button>
+      <button data-open="about">About</button>
+      <button data-open="contact">Contact</button>
+      <button id="toScroll" class="ghost-sm">Scroll version</button>
+    </nav>
+  </div>
+  <div id="roomHint" class="room-hint">Click anything that glows. Drag to look around.</div>
+  <div id="roomLoading" class="room-loading">Loading the room…</div>
+  <div id="hoverLabel" class="hover-label" hidden></div>
+  <aside id="drawer" class="drawer" aria-label="Details" hidden>
+    <button class="close" id="drawerClose" aria-label="Close">×</button>
+    <div id="drawerBody"></div>
+  </aside>
+</section>
+
+<!-- 3. Scroll version -->
+<div id="page" class="page" hidden>
+  <header class="top">
+    <a href="#hero" class="logo"><span data-bind="handle">vehle_bande</span></a>
+    <nav class="scroll-links">
+      <a href="#work">Work</a><a href="#commercial">Spider-Man</a><a href="#games">Games</a><a href="#about">About</a><a href="#contact">Contact</a>
+      <button id="toRoom" class="ghost-sm">Enter the room</button>
+    </nav>
+  </header>
+
+  <section id="hero" class="band hero">
+    <div class="hero-text">
+      <h1><span data-bind="name">Ayush Garg</span></h1>
+      <p class="role" data-bind="role"></p>
+      <p class="lead" data-bind="intro"></p>
+      <p class="hero-cta"><a class="btn primary" href="#work">See my work</a> <a class="btn ghost" href="#contact">Get in touch</a></p>
+    </div>
+    <figure class="hero-video">
+      <video id="heroVideo" src="images/mascot-rocket.mp4" poster="images/mascot-robot.jpg" autoplay muted loop playsinline></video>
+      <figcaption>My study-site mascot on its rocket. Designed, rigged and animated in Blender.</figcaption>
+    </figure>
+  </section>
+
+  <section id="work" class="band" data-section="work">
+    <h2>3D work</h2>
+    <p class="sub">Characters, props and sculpts. Click any piece for more.</p>
+    <div class="chips" role="tablist" aria-label="Filter work">
+      <button class="chip on" data-filter="featured">Featured</button>
+      <button class="chip" data-filter="studies">Studies</button>
+      <button class="chip" data-filter="wip">Worlds in progress</button>
+      <button class="chip" data-filter="start">Where it started</button>
+    </div>
+    <div class="grid" id="workGrid"></div>
+  </section>
+
+  <section id="commercial" class="band alt" data-section="commercial">
+    <div id="commercialBody"></div>
+  </section>
+
+  <section id="games" class="band" data-section="games">
+    <h2>Game dev</h2>
+    <p class="sub">Five games I built while completing GameDev.tv's <em>Complete C# Unity 3D Game Development in Unity 6</em>. They're guided course projects, and each one taught me a new system.</p>
+    <div class="games" id="gamesGrid"></div>
+    <p class="note">Gameplay clips will be added here.</p>
+  </section>
+
+  <section id="about" class="band alt" data-section="about">
+    <div class="holo" aria-label="About me">
+      <div class="holo-boot" aria-hidden="true">
+        <p class="bl" style="--d:0s">&gt; LOADING <span data-bind="handle"></span>.EXE ...</p>
+        <p class="bl" style="--d:.35s">&gt; reading skills ........ done</p>
+        <p class="bl" style="--d:.7s">&gt; reading story ......... done</p>
+        <p class="bl ok" style="--d:1.05s">[ OK ] press start_</p>
+      </div>
+      <div class="holo-body">
+        <div class="holo-card">
+          <div class="avatar" id="avatar">VB</div>
+          <h2 class="holo-name" data-bind="handle"></h2>
+          <p class="holo-role" data-bind="role"></p>
+          <p class="holo-lvl" id="lvl"></p>
+        </div>
+        <div class="holo-info">
+          <h3>Skills</h3>
+          <ul class="bars" id="skills"></ul>
+          <h3>About me</h3>
+          <div id="aboutText"></div>
+          <p class="mentor" data-bind="mentoring"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="inspires" class="band" data-section="inspires">
+    <h2>What inspires me</h2>
+    <p class="sub">I love stories with huge worlds and characters who grow. That's the kind of thing I want to build.</p>
+    <div class="shelf" id="inspireList"></div>
+  </section>
+
+  <section id="learning" class="band alt" data-section="learning">
+    <h2>Now learning</h2>
+    <ol class="learning" id="learningList"></ol>
+  </section>
+
+  <section id="contact" class="band contact" data-section="contact">
+    <h2>Let's work together</h2>
+    <p class="sub">Looking for a 3D art or game dev internship, in India or remote.</p>
+    <p class="mail"><a id="mailLink" href="#"></a></p>
+    <div class="links" id="linkList"></div>
+  </section>
+
+  <footer class="foot">
+    <span>© <span id="year"></span> <span data-bind="name"></span></span>
+    <span>The room was modelled, textured and baked in Blender by me.</span>
+  </footer>
+</div>
+
+<!-- Project detail -->
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal-card">
+    <button class="close" id="modalClose" aria-label="Close">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="js/site.js"></script>
+</body>
+</html>
