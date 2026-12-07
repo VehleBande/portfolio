@@ -28,8 +28,8 @@ const TARGET = new THREE.Vector3(0.1, 1.0, -0.1);
 const FINAL = new THREE.Vector3(8.2, 6.8, 7.5);
 const START = new THREE.Vector3(30, 24, 28);
 // Bloom: these materials are pushed above 1.0 so only they glow (neon, flames, hologram)
-const GLOW = { FX_Neon_Flow: 1.3, FX_Thruster_Flame: 2.8, FX_Rocket_Flame: 2.6, Swap_Hologram: 1.12, Rocket_Neon_Rocket: 1.4 };
-const BLOOM = { strength: 0.55, radius: 0.4, threshold: 1.0 };
+const GLOW = { FX_Neon_Flow: 1.12, FX_Thruster_Flame: 2.2, FX_Rocket_Flame: 2, Swap_Hologram: 1.05, Rocket_Neon_Rocket: 1.2 };
+const BLOOM = { strength: 0.3, radius: 0.3, threshold: 1.0 };
 // The exported flame texture fades to nothing for half its length; in Blender the emission + bloom filled the whole cone.
 // Rebuild it so the flame is visible end to end: soft blue at the root, white-hot at the tip (v runs root -> tip).
 function fullerFlames(mesh, [edge, mid, core]){
