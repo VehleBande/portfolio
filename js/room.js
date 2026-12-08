@@ -84,12 +84,12 @@ function addTubeLight(room){
   const n = 48, pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n);
-    pos.push(p.x, p.y, p.z, -0.75, 0.5, p.z * 0.95); uv.push(i / n, 0, i / n, 1);
+    pos.push(p.x, p.y, p.z, -0.3, 0.02, p.z * 0.95); uv.push(i / n, 0, i / n, 1);
     if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  add(new THREE.Mesh(g, glowMat([[0, '#fff0d8'], [0.3, '#ffe2b85e'], [0.8, '#ffdcb01e'], [1, '#00000000']], 0.5, true)), 'Tube_Light_Sheet');
+  add(new THREE.Mesh(g, glowMat([[0, '#fff0d8'], [0.25, '#ffe2b85e'], [0.6, '#ffdcb02e'], [0.9, '#ffd6a810'], [1, '#00000000']], 0.7, true)), 'Tube_Light_Sheet');
   // warm wash down the wall behind the bed, all the way to the mattress
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.35), glowMat([[0, '#ffe7c4'], [0.4, '#ffe2b860'], [0.85, '#ffdcb020'], [1, '#00000000']], 0.45, true));
   wash.rotation.y = Math.PI / 2; wash.position.set(-1.465, 1.6, 0.07); add(wash, 'Tube_Light_Wash');
@@ -99,8 +99,10 @@ function addTubeLight(room){
   rg.addColorStop(0, '#ffd9a8'); rg.addColorStop(0.45, '#ffcf9466'); rg.addColorStop(1, '#00000000');
   x.fillStyle = rg; x.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(-1.05, 0.5, 0.1); add(pool, 'Tube_Light_Pool');
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.8), pool.material.clone());
+  floor.material.opacity = 0.18; floor.rotation.x = -Math.PI / 2; floor.position.set(-0.4, 0.025, 0.1); add(floor, 'Tube_Light_Floor');
 }
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
