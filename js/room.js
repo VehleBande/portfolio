@@ -355,7 +355,9 @@ export async function startRoom(canvas, opts){
   });
   canvas.addEventListener('pointerleave', () => { hovered = null; opts.onHover(null); });
   canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
-  canvas.addEventListener('pointerup', e => {
+  // Open on 'click', not 'pointerup': on phones the browser sends a click right after the finger lifts,
+  // and if the sidebar had already opened, that click landed on whatever button was under the finger.
+  canvas.addEventListener('click', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     if (focus) return;
     const c = pick(e); if (!c) return;
