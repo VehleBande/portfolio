@@ -146,7 +146,7 @@ export async function startRoom(canvas, opts){
   boostGlow(room);
   fullerFlames(room.getObjectByName('Thruster_Flames'), ['#5f8cff', '#bcd4ff', '#ffffff']);
   fixNeonSeam(room); neonBand(room, '#3cdccc', '#1230c8');
-  addTubeLight(room);
+  // addTubeLight(room);  // removed at Ayush's request (fake light did not look good)
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
   scene.add(room);
