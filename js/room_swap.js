@@ -12,7 +12,7 @@ export const SWAP_DIR = new URL('../assets/swap/', import.meta.url).href;
 // Which mesh shows which picture, and whether it sits in room lighting (gets the baked light map).
 export const SWAPS = {
   rug:       { mesh: 'Rug',             light: 'rug_light.jpg' },
-  cv:        { mesh: 'CV_Paper',        light: 'cv_light.jpg'  },
+  cv:        { mesh: 'CV_Paper',        tint: 0.92 },   // no light map: white paper under the desk light blew out and hid the text
   hologram:  { mesh: 'Hologram_Screen'                          },
   collage_1: { mesh: 'Collage_Img_1', fit: true }, // wide banner at the top
   collage_2: { mesh: 'Collage_Img_2', fit: true },
@@ -41,7 +41,8 @@ export async function swapPicture(root, key, url, crop){
   const mat = mesh.material.clone();
   tex.channel = mesh.material.map ? mesh.material.map.channel : 0;   // the rug uses its own pattern UV (2nd UV set)
   mat.map = tex;
-  if (s.light) { const lm = await loadTex(SWAP_DIR + s.light); lm.channel = tex.channel; mat.lightMap = lm; mat.lightMapIntensity = 2.0; } // light maps are stored at half strength
+  if (s.light) { const lm = await loadTex(SWAP_DIR + s.light); lm.channel = tex.channel; mat.lightMap = lm; mat.lightMapIntensity = s.lightIntensity ?? 2.0; } // light maps are stored at half strength
+  if (s.tint) { mat.lightMap = null; mat.color.setScalar(s.tint); }
   if (s.fit) { tex.userData.crop = crop || null; coverFit(tex, mesh); }
   mat.needsUpdate = true; mesh.material = mat;
 }

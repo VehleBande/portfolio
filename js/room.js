@@ -193,6 +193,7 @@ export async function startRoom(canvas, opts){
   const sw = opts.swaps || {};
   const jobs = [];
   for (const key of ['rug', 'cv', 'hologram']) if (sw[key]) jobs.push(swapPicture(room, key, abs(sw[key])));
+  if (!sw.cv) jobs.push(swapPicture(room, 'cv', ROOT + 'assets/swap/cv.png'));   // the baked CV came out washed out; re-light the clean picture
   (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), abs(url), sw.collageCrop?.[i])); });
   (await Promise.allSettled(jobs)).forEach(r => r.status === 'rejected' && console.warn('picture swap failed', r.reason));
 
@@ -205,6 +206,9 @@ export async function startRoom(canvas, opts){
     o.traverse(m => { if (m.isMesh && m.material?.color) { m.material = m.material.clone(); m.userData.base = m.material.color.clone(); meshes.push(m); } });
     clickables.push({ obj: o, meshes });
   });
+  // the CV is white paper under bright baked light: keep it a touch darker and out of the glow pulse so its text stays readable
+  const cvPaper = room.getObjectByName('CV_Paper');
+  if (cvPaper?.userData.base) cvPaper.userData.calm = true;
   const holo = room.getObjectByName('Hologram_Screen');
   const beam = room.getObjectByName('Hologram_Beam');
   if (beam) beam.material.transparent = true;
@@ -284,14 +288,17 @@ export async function startRoom(canvas, opts){
       ["Contact_Badge", "Window_Hit"].forEach(n => clone.getObjectByName(n)?.removeFromParent());
       obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
       clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
+      const paper = clone.getObjectByName('CV_Paper');   // keep the CV readable under the studio lights
+      if (paper?.material.isMeshStandardMaterial) { paper.material.color.setScalar(0.5); paper.material.emissiveIntensity = 0.25; }
       const group = new THREE.Group(); group.add(clone);
       const box = new THREE.Box3().setFromObject(clone), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
       clone.position.sub(mid);
       const r = Math.max(size.x, size.y, size.z);
       const p = plinth(Math.max(size.x, size.z) * 0.85 + r * 0.15); p.position.y = -size.y / 2 - r * 0.02; group.add(p);
       fScene.add(group);
-      const d = r / (2 * Math.tan(THREE.MathUtils.degToRad(fCam.fov) / 2)) * 1.9;
-      fCam.position.set(d * 0.62, d * 0.38, d * 0.68);
+      const flat = size.y < r * 0.25;   // papers and other flat things are seen from above so they can be read
+      const d = r / (2 * Math.tan(THREE.MathUtils.degToRad(fCam.fov) / 2)) * (flat ? 1.45 : 1.9);
+      if (flat) fCam.position.set(d * 0.2, d * 0.95, d * 0.3); else fCam.position.set(d * 0.62, d * 0.38, d * 0.68);
       fControls.target.set(0, 0, 0);
       fControls.minDistance = d * 0.35; fControls.maxDistance = d * 2.5;
       fControls.autoRotate = !calm;
@@ -336,7 +343,7 @@ export async function startRoom(canvas, opts){
       const k = c === hovered ? 1.35 : 1 + 0.07 * (0.5 + 0.5 * Math.sin(t * 2.4));
       for (const m of c.meshes) {
         const f = m === holo && !calm ? 0.94 + 0.04 * Math.sin(t * 3.1) + 0.02 * Math.sin(t * 17) : 1;
-        m.material.color.copy(m.userData.base).multiplyScalar(k * f);
+        m.material.color.copy(m.userData.base).multiplyScalar(m.userData.calm ? (c === hovered ? 1.12 : 1) : k * f);
       }
     }
     if (focus) {
