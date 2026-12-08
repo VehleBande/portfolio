@@ -220,17 +220,18 @@ export async function startRoom(canvas, opts){
     return mesh;
   }
   // the console and the plushie get a pivot at their base so they can bob and wiggle in place
-  function pivotAtBase(o){
+  function pivotAtBase(o, atCentre){
     if (!o) return null;
     room.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(o), p = new THREE.Group();
-    p.position.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2);
+    p.position.set((b.min.x + b.max.x) / 2, atCentre ? (b.min.y + b.max.y) / 2 : b.min.y, (b.min.z + b.max.z) / 2);
     o.parent.add(p); p.attach(o); p.userData.y = p.position.y;
     return p;
   }
   const consoleOnly = splitDock(room.getObjectByName('click_console_props'));
+  // the console rocks about its own middle so it turns in place; the plushie rocks from its base
   const wiggly = [['click_console', true, consoleOnly], ['click_plushie', false]].map(([n, float, part]) => {
-    const pivot = pivotAtBase(part || room.getObjectByName(n)); const c = clickables.find(c => c.obj.name === n);
+    const pivot = pivotAtBase(part || room.getObjectByName(n), !!part); const c = clickables.find(c => c.obj.name === n);
     if (!pivot || !c) return null;
     const axis = new THREE.Vector3(1, 0, 0).transformDirection(new THREE.Matrix4().extractRotation(pivot.parent.matrixWorld).invert());   // world X in the pivot's parent space
     return { pivot, c, float, w: 0, axis };
