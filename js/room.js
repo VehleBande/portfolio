@@ -274,6 +274,40 @@ export async function startRoom(canvas, opts){
     controls.minDistance += (want - controls.minDistance) * 0.25;
   }
 
+  // Hotspot dots: a small glowing dot on every clickable object, gently pulsing like a pin on a map.
+  // They draw on top (no depth test) so they never hide behind furniture, and clicking one opens its object.
+  const dotTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, '#fff1e2'); g.addColorStop(0.34, '#f08a50'); g.addColorStop(0.5, '#f08a5066'); g.addColorStop(1, '#f08a5000');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const ringTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'); x.beginPath(); x.arc(64, 64, 56, 0, Math.PI * 2); x.lineWidth = 6; x.strokeStyle = '#ffb08a'; x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const hotspots = [];
+  room.updateMatrixWorld(true);
+  for (const c of clickables) {
+    const o = c.obj, n = o.name, b = new THREE.Box3().setFromObject(o), at = b.getCenter(new THREE.Vector3());
+    if (n === 'click_window') { const h = o.getObjectByName('Window_Hit'); if (h) h.getWorldPosition(at); at.y += 0.55; }
+    else if (n === 'click_bookshelf') {   // a shelf to the right of the window, not the window's middle
+      const bs = []; o.traverse(k => /^Book_\d+$/.test(k.name) && bs.push(k.getWorldPosition(new THREE.Vector3())));
+      const right = bs.filter(v => v.x > at.x + 0.5 && v.y > b.min.y + 0.4 && v.y < b.max.y - 0.3);
+      if (right.length) { at.set(0, 0, 0); right.forEach(v => at.add(v)); at.divideScalar(right.length); }
+      at.z += 0.12;
+    }
+    else if (n !== 'click_collage') at.y = b.max.y + 0.07;
+    const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
+    const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
+    dot.name = ring.name = 'Hotspot'; dot.renderOrder = ring.renderOrder = 10;
+    dot.position.copy(at); ring.position.copy(at);
+    room.add(dot); o.attach(dot); room.add(ring); o.attach(ring);   // they ride along when the console floats
+    hotspots.push({ dot, ring, c, ph: hotspots.length * 0.9 });
+  }
+
   // touchpads: two-finger drag orbits the room (pinch still zooms; a mouse wheel still zooms)
   let padUntil = 0;
   canvas.addEventListener('wheel', e => {
@@ -415,7 +449,7 @@ export async function startRoom(canvas, opts){
       if (studio) { clone = studio.clone(true); clone.position.set(0, 0, 0); syncScreens(clone); lampsOn(clone); }
       else {
         clone = obj.clone(true);
-        ["Contact_Badge", "Window_Hit"].forEach(n => clone.getObjectByName(n)?.removeFromParent());
+        const extra = []; clone.traverse(k => ['Hotspot', 'Window_Hit'].includes(k.name) && extra.push(k)); extra.forEach(k => k.removeFromParent());
         obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
         clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
         const paper = clone.getObjectByName('CV_Paper');   // keep the CV readable under the studio lights
@@ -511,6 +545,11 @@ export async function startRoom(canvas, opts){
       if (glideT < 1) { glideT = Math.min(1, glideT + dt / 0.9); const k = 1 - (1 - glideT) ** 3; glideTo.copy(glideFrom).sub(TARGET).multiplyScalar(1 / 1.35).add(TARGET); camera.position.lerpVectors(glideFrom, glideTo, k); }
       keepOutside();
       controls.update();
+      for (const h of hotspots) {
+        const k = ((t * 0.7 + h.ph) % 1.6) / 1.6, hov = h.c === hovered;
+        h.dot.scale.setScalar((hov ? 0.026 : 0.018) * (1 + 0.12 * Math.sin(t * 3 + h.ph)));
+        h.ring.scale.setScalar(0.012 + k * 0.026); h.ring.material.opacity = 0.7 * (1 - k);   // sizes are a share of the screen height, so dots read the same at any zoom
+      }
       composer.render(dt);
     }
     requestAnimationFrame(frame);
