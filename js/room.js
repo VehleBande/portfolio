@@ -168,9 +168,11 @@ export async function startRoom(canvas, opts){
 
   // load the room (Draco decoder files ship with the site in js/draco/).
   // WebAssembly decoder first; the plain-JS one is a fallback for browsers or hosts that block wasm.
+  let dracoType = 'wasm';
   const loadRoom = async type => {
     const draco = new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href).setDecoderConfig({ type });
     const loader = new GLTFLoader().setDRACOLoader(draco);
+    dracoType = type;
     try { return await loader.loadAsync(ROOT + 'assets/room.glb', e => opts.onProgress?.(e.loaded)); }
     catch (err) { opts.onProgress?.(0); return await loadEmbeddedGltf(loader, ROOT + 'assets/room.gltf.json'); } // preview builds ship the room as embedded glTF
     finally { draco.dispose(); }
@@ -280,16 +282,51 @@ export async function startRoom(canvas, opts){
     canvas.style.transition = 'opacity .22s'; canvas.style.opacity = '0';
     setTimeout(() => { fn(); canvas.style.opacity = '1'; }, 230);
   }
-  function focusOn(obj){
+  // Studio objects: one glb per click target with plain PBR textures (no baked light), made for these studio lights.
+  // Falls back to a copy of the baked object if the file can't be loaded.
+  const objCache = new Map(); let objLoader = null;
+  function loadStudioObject(name){
+    if (!objCache.has(name)) objCache.set(name, (async () => {
+      objLoader ||= new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href).setDecoderConfig({ type: dracoType }));
+      try { return (await objLoader.loadAsync(ROOT + 'assets/objects/' + name + '.glb')).scene; }
+      catch { try { return (await loadEmbeddedGltf(objLoader, ROOT + 'assets/objects/' + name + '.gltf.json')).scene; } catch (e) { console.warn('studio object', name, e); return null; } }
+    })());
+    return objCache.get(name);
+  }
+  // the studio copy shows the same pictures (and collage crops) as the room
+  function syncScreens(copy){
+    for (const name of ['Hologram_Screen', 'CV_Paper', 'Collage_Img_1', 'Collage_Img_2', 'Collage_Img_3', 'Collage_Img_4', 'Collage_Img_5']) {
+      const from = room.getObjectByName(name), to = copy.getObjectByName(name);
+      if (!from?.material?.map || !to) continue;
+      if (name.startsWith('Collage_Img') && !to.userData.lifted) { to.position.x += 0.012; to.userData.lifted = true; }   // same lift off the backing as in the room
+      to.traverse(m => {
+        if (!m.isMesh) return;
+        m.material = m.material.clone(); m.material.map = from.material.map;
+        if (name === 'CV_Paper') { m.material.color?.setScalar(0.85); if (m.material.emissive) { m.material.emissive.set('#000000'); m.material.emissiveMap = null; } m.material.roughness = 0.9; }
+        else if (m.material.emissive) { m.material.emissive.set('#ffffff'); m.material.emissiveMap = from.material.map; m.material.emissiveIntensity = Math.max(0.6, m.material.emissiveIntensity || 0); }
+        m.material.needsUpdate = true;
+      });
+    }
+  }
+  let focusReq = 0;
+  async function focusOn(obj){
+    const req = ++focusReq;
+    const studio = await loadStudioObject(obj.name);
+    if (req !== focusReq) return;
     fadeSwap(() => {
       if (focus) fScene.remove(focus.group);
       obj.updateWorldMatrix(true, true);
-      const clone = obj.clone(true);
-      ["Contact_Badge", "Window_Hit"].forEach(n => clone.getObjectByName(n)?.removeFromParent());
-      obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
-      clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
-      const paper = clone.getObjectByName('CV_Paper');   // keep the CV readable under the studio lights
-      if (paper?.material.isMeshStandardMaterial) { paper.material.color.setScalar(0.5); paper.material.emissiveIntensity = 0.25; }
+      let clone;
+      if (studio) { clone = studio.clone(true); clone.position.set(0, 0, 0); syncScreens(clone); }
+      else {
+        clone = obj.clone(true);
+        ["Contact_Badge", "Window_Hit"].forEach(n => clone.getObjectByName(n)?.removeFromParent());
+        obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
+        clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
+        const paper = clone.getObjectByName('CV_Paper');   // keep the CV readable under the studio lights
+        if (paper?.material.isMeshStandardMaterial) { paper.material.color.setScalar(0.5); paper.material.emissiveIntensity = 0.25; }
+      }
+      clone.updateMatrixWorld(true);
       const group = new THREE.Group(); group.add(clone);
       const box = new THREE.Box3().setFromObject(clone), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
       clone.position.sub(mid);
@@ -309,6 +346,7 @@ export async function startRoom(canvas, opts){
     });
   }
   function unfocus(){
+    focusReq++;
     if (!focus) return;
     fadeSwap(() => {
       fScene.remove(focus.group); focus = null;
@@ -361,6 +399,7 @@ export async function startRoom(canvas, opts){
   }
   requestAnimationFrame(frame);
   opts.onReady?.();
+  setTimeout(() => Object.keys(TARGETS).forEach(n => loadStudioObject(n)), 2500);
   let focusedName = null;
   return {
     focusOn, unfocus,
