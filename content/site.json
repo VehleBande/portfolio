@@ -108,21 +108,11 @@
     "rug": "",
     "cv": "",
     "hologram": "",
-    "collage": [
-      "images/anvil.jpg",
-      "images/stylized-bust.jpg",
-      "images/spidey-render.jpg",
-      "images/mascot-robot.jpg",
-      "images/anvil.jpg"
-    ],
+    "collage": [],
     "collageCrop": [
       null,
       null,
-      {
-        "x": 0.5,
-        "y": 0.5,
-        "z": 1.86
-      },
+      null,
       null,
       null
     ]
