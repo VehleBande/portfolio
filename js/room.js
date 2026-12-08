@@ -9,6 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareBakedRoom, swapPicture, cropPicture, animateRoomFX, loadRocket, loadEmbeddedGltf } from './room_swap.js';
 
 // object name -> [section to open, hover label]
@@ -256,6 +257,9 @@ export async function startRoom(canvas, opts){
   // ---------- focus view: the clicked object alone, under studio lights, orbitable in the space the sidebar leaves ----------
   const fScene = new THREE.Scene();
   fScene.background = new THREE.Color('#0d0b1f');
+  // a soft studio environment so metals (the gold sales badge) reflect something instead of going dark
+  fScene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  fScene.environmentIntensity = 0.45;
   addStars(fScene);
   fScene.add(new THREE.HemisphereLight('#c9ccff', '#1a1030', 0.9));            // soft fill
   const key = new THREE.DirectionalLight('#ffe6cc', 2.6); key.position.set(-3, 4, 5); fScene.add(key);   // warm key
