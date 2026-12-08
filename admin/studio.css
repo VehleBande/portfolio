@@ -192,3 +192,16 @@ dialog::backdrop{background:#05040ecc;backdrop-filter:blur(4px)}
 .j-empty{margin-top:14px;border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center;display:flex;flex-direction:column}
 .j-empty b{font:900 16px Doto,monospace;color:var(--orange)}
 .j-empty span{color:var(--mute);font-size:13px}
+
+/* Canva-style frame editor */
+.collage .frame.sel{outline:3px solid var(--orange);outline-offset:2px;z-index:2}
+.collage .frame.over{outline:3px dashed var(--cyan);outline-offset:2px}
+.frame-ed{margin-top:16px;background:var(--bg2);border-radius:14px;padding:14px}
+.fe-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.fe-head b{font-family:Doto,monospace;font-weight:900;font-size:16px}
+.fe-box{position:relative;margin:0 auto;max-width:100%;background:#111 no-repeat;border-radius:4px;box-shadow:0 0 0 3px #222,0 8px 24px #0008;cursor:grab;touch-action:none;user-select:none}
+.fe-box:active{cursor:grabbing}
+.fe-box.over{outline:3px dashed var(--cyan);outline-offset:3px}
+.fe-zoom{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font-weight:800;font-size:13px}
+.fe-zoom input{flex:1;accent-color:var(--orange)}
+.fe-btns{display:flex;gap:8px;flex-wrap:wrap}

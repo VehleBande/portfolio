@@ -22,6 +22,9 @@ const COLLAGE = [
   { l: 74.62, t: 67.86, w: 25.38, h: 32.14, name: 'Small' }
 ];
 
+// frame aspect (width / height) in the room: the wall area is 1.588 m x 0.977 m
+COLLAGE.forEach(f => f.a = (f.w * 1.588) / (f.h * 0.977));
+
 const S = {
   token: localStorage.getItem('studio-token') || sessionStorage.getItem('studio-token') || '',
   site: null, projects: null, orig: '',
@@ -180,24 +183,90 @@ function showTab(t){
 
 // ---------- ROOM TAB ----------
 function room(){ return S.site.room || (S.site.room = { rug: '', cv: '', hologram: '', collage: [] }); }
+// image sizes, needed to lay pictures out like the room's cover-fit
+const dims = new Map();
+function imgSize(url){
+  if (dims.has(url)) return dims.get(url);
+  const p = new Promise(res => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.onerror = () => res([1, 1]); im.src = url; });
+  dims.set(url, p); return p;
+}
+// CSS background size/position that matches room_swap's coverFit with a crop {x, y, z}
+function fitCss(el, ia, a, c){
+  const z = Math.max(1, c?.z || 1);
+  const [bw, bh] = ia > a ? [ia / a * 100 * z, 100 * z] : [100 * z, a / ia * 100 * z];
+  el.style.backgroundSize = `${bw}% ${bh}%`;
+  el.style.backgroundPosition = `${(c?.x ?? 0.5) * 100}% ${(c?.y ?? 0.5) * 100}%`;
+}
+const crops = () => { const r = room(); r.collageCrop ||= []; while (r.collageCrop.length < 5) r.collageCrop.push(null); return r.collageCrop; };
+const frameUrl = i => { const p = room().collage?.[i]; return p ? src(p) : `../assets/swap/collage_${i + 1}.png`; };
+let selFrame = -1;
 function renderRoomPanel(){
-  const r = room(), col = r.collage || [];
+  const r = room(), col = r.collage || [], pub = published();
   $('#collage').innerHTML = COLLAGE.map((f, i) => {
-    const p = col[i], url = p ? src(p) : `../assets/swap/collage_${i + 1}.png`;
-    return `<button class="frame${(p || '') !== (published().collage?.[i] || '') ? ' changed' : ''}" data-i="${i}" style="left:${f.l}%;top:${f.t}%;width:${f.w}%;height:${f.h}%;background-image:url('${esc(url)}')" aria-label="Frame ${i + 1}: ${f.name}"><span>${i + 1} · ${f.name}</span></button>`;
+    const p = col[i], url = frameUrl(i);
+    const ch = (p || '') !== (pub.collage?.[i] || '') || JSON.stringify(crops()[i] || null) !== JSON.stringify(pub.collageCrop?.[i] || null);
+    return `<button class="frame${ch ? ' changed' : ''}${i === selFrame ? ' sel' : ''}" data-i="${i}" style="left:${f.l}%;top:${f.t}%;width:${f.w}%;height:${f.h}%;background-image:url('${esc(url)}')" aria-label="Frame ${i + 1}: ${f.name}"><span>${i + 1} · ${f.name}</span></button>`;
   }).join('');
+  $$('#collage .frame').forEach(async el => { const i = +el.dataset.i, [w, h] = await imgSize(frameUrl(i)); fitCss(el, w / h, COLLAGE[i].a, crops()[i]); });
+  $$('#collage .frame').forEach(el => dropZone(el, async files => { const p = await addUpload(files[0]); if (p) setCollage(+el.dataset.i, p); }));
   $$('.single[data-slot]').forEach(el => {
     const k = el.dataset.slot, p = r[k];
     el.style.backgroundImage = `url('${p ? src(p) : '../assets/swap/' + SLOT_DEFAULT[k]}')`;
-    el.classList.toggle('changed', (p || '') !== (published()[k] || ''));
+    el.classList.toggle('changed', (p || '') !== (pub[k] || ''));
     el.innerHTML = '<span>Change picture</span>';
     el.setAttribute('role', 'button'); el.tabIndex = 0;
   });
+  renderFrameEd();
+}
+// ---- the frame editor: one frame, big; drag to move the picture, scroll or slide to zoom ----
+async function renderFrameEd(){
+  const ed = $('#frameEd');
+  if (selFrame < 0) { ed.hidden = true; return; }
+  ed.hidden = false;
+  const f = COLLAGE[selFrame], box = $('#feBox'), url = frameUrl(selFrame), c = crops()[selFrame];
+  $('#feTitle').textContent = `Frame ${selFrame + 1} · ${f.name}`;
+  $('#feReset').hidden = !room().collage?.[selFrame];
+  box.style.aspectRatio = String(f.a);
+  box.style.width = f.a >= 1.4 ? '100%' : Math.round(300 * f.a) + 'px';
+  box.style.backgroundImage = `url('${url}')`;
+  const [w, h] = await imgSize(url);
+  box.dataset.ia = w / h;
+  fitCss(box, w / h, f.a, c);
+  $('#feZoom').value = c?.z || 1;
+}
+function setCrop(c){
+  crops()[selFrame] = c;
+  const f = COLLAGE[selFrame], box = $('#feBox'), ia = +box.dataset.ia || 1;
+  fitCss(box, ia, f.a, c);
+  const fr = $(`#collage .frame[data-i="${selFrame}"]`); if (fr) fitCss(fr, ia, f.a, c);
+  S.room?.crop('collage_' + (selFrame + 1), c);
+  changed();
+}
+{
+  const box = $('#feBox'); let drag = null;
+  box.addEventListener('pointerdown', e => { box.setPointerCapture(e.pointerId); const c = crops()[selFrame] || {}; drag = { x: e.clientX, y: e.clientY, cx: c.x ?? 0.5, cy: c.y ?? 0.5 }; });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const f = COLLAGE[selFrame], ia = +box.dataset.ia || 1, c = crops()[selFrame] || {}, z = Math.max(1, c.z || 1);
+    const W = box.clientWidth, H = box.clientHeight;
+    const [bw, bh] = ia > f.a ? [ia / f.a * W * z, H * z] : [W * z, f.a / ia * H * z];
+    const ox = bw - W, oy = bh - H, clamp = v => Math.min(1, Math.max(0, v));
+    setCrop({ x: ox > 0 ? clamp(drag.cx - (e.clientX - drag.x) / ox) : 0.5, y: oy > 0 ? clamp(drag.cy - (e.clientY - drag.y) / oy) : 0.5, z });
+  });
+  const end = () => { if (drag) { drag = null; renderRoomPanel(); } };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('wheel', e => { e.preventDefault(); const c = crops()[selFrame] || {}; const z = Math.min(3, Math.max(1, (c.z || 1) * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); setCrop({ x: c.x ?? 0.5, y: c.y ?? 0.5, z }); $('#feZoom').value = z; }, { passive: false });
+  $('#feZoom').addEventListener('input', e => { const c = crops()[selFrame] || {}; setCrop({ x: c.x ?? 0.5, y: c.y ?? 0.5, z: +e.target.value }); });
+  $('#feZoom').addEventListener('change', () => renderRoomPanel());
+  $('#feCenter').onclick = () => { setCrop(null); renderRoomPanel(); };
+  $('#feChange').onclick = () => openPicker(`Frame ${selFrame + 1}: ${COLLAGE[selFrame].name}`, p => setCollage(selFrame, p), { canReset: true });
+  $('#feReset').onclick = () => setCollage(selFrame, '');
+  dropZone(box, async files => { const p = await addUpload(files[0]); if (p) setCollage(selFrame, p); });
 }
 $('#collage').addEventListener('click', e => {
   const f = e.target.closest('.frame'); if (!f) return;
-  const i = +f.dataset.i;
-  openPicker(`Collage frame ${i + 1}: ${COLLAGE[i].name}`, p => setCollage(i, p), { canReset: true });
+  selFrame = +f.dataset.i; renderRoomPanel();
+  $('#frameEd').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 $$('.single[data-slot]').forEach(el => {
   const go = () => { const k = el.dataset.slot; openPicker(el.closest('.slotcard').querySelector('h3').textContent, p => setSlot(k, p), { canReset: true, keepPng: k !== 'rug' }); };
@@ -206,7 +275,8 @@ $$('.single[data-slot]').forEach(el => {
 function setCollage(i, p){
   const r = room(); r.collage = r.collage || [];
   while (r.collage.length < 5) r.collage.push('');
-  r.collage[i] = p;
+  r.collage[i] = p; crops()[i] = null;            // a new picture starts centred
+  selFrame = i;
   if (r.collage.every(x => !x)) r.collage = [];
   renderRoomPanel(); changed();
   S.room?.swap('collage_' + (i + 1), p ? roomSrc(p) : '');
@@ -229,7 +299,7 @@ async function bootRoom(){
       onOpen: sec => { const id = SECTION_CARD[sec]; if (!id) return; const c = document.getElementById(id); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); },
       onHover: () => {}, onReady: () => {}, canFocus: () => false, sidebarWidth: () => 0,
       onProgress: n => { $('#stageHint').textContent = n ? `Loading the room… ${(n / 1048576).toFixed(1)} MB` : 'Loading the room…'; },
-      swaps: { ...r, rug: r.rug && roomSrc(r.rug), cv: r.cv && roomSrc(r.cv), hologram: r.hologram && roomSrc(r.hologram), collage: (r.collage || []).map(p => p && roomSrc(p)) }
+      swaps: { ...r, rug: r.rug && roomSrc(r.rug), cv: r.cv && roomSrc(r.cv), hologram: r.hologram && roomSrc(r.hologram), collage: (r.collage || []).map(p => p && roomSrc(p)), collageCrop: r.collageCrop }
     });
     $('#stageHint').textContent = 'Drag to look around · click a picture in the room to jump to it';
     if (S.tab !== 'room') S.room.pause();
@@ -474,12 +544,12 @@ $('#discard').onclick = () => {
   if (!confirm('Throw away all changes since the last publish?')) return;
   [S.site, S.projects] = JSON.parse(S.orig); S.files.clear();
   renderRoomPanel(); showTab(S.tab); changed();
-  if (S.room) { const r = room(); ['rug', 'cv', 'hologram'].forEach(k => S.room.swap(k, r[k] && roomSrc(r[k]))); for (let i = 0; i < 5; i++) S.room.swap('collage_' + (i + 1), r.collage?.[i] && roomSrc(r.collage[i])); }
+  if (S.room) { const r = room(); ['rug', 'cv', 'hologram'].forEach(k => S.room.swap(k, r[k] && roomSrc(r[k]))); for (let i = 0; i < 5; i++) S.room.swap('collage_' + (i + 1), r.collage?.[i] && roomSrc(r.collage[i]), r.collageCrop?.[i]); }
 };
 
 // fill in empty lists once at load, so opening an editor never counts as a change
 function normalize(){
-  const s = S.site; room();
+  const s = S.site; room(); crops();
   s.about ||= []; s.skills ||= []; s.learning ||= []; s.links ||= []; s.inspirations ||= {};
   for (const k of ['games', 'stories', 'films']) s.inspirations[k] ||= [];
   for (const p of S.projects) { p.journey ||= []; p.tools ||= []; p.images ||= []; if (p.cover && !p.images.includes(p.cover)) p.images.unshift(p.cover); }

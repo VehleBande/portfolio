@@ -9,7 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { prepareBakedRoom, swapPicture, animateRoomFX, loadRocket, loadEmbeddedGltf } from './room_swap.js';
+import { prepareBakedRoom, swapPicture, cropPicture, animateRoomFX, loadRocket, loadEmbeddedGltf } from './room_swap.js';
 
 // object name -> [section to open, hover label]
 export const TARGETS = {
@@ -193,7 +193,7 @@ export async function startRoom(canvas, opts){
   const sw = opts.swaps || {};
   const jobs = [];
   for (const key of ['rug', 'cv', 'hologram']) if (sw[key]) jobs.push(swapPicture(room, key, abs(sw[key])));
-  (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), abs(url))); });
+  (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), abs(url), sw.collageCrop?.[i])); });
   (await Promise.allSettled(jobs)).forEach(r => r.status === 'rejected' && console.warn('picture swap failed', r.reason));
 
   const animHelpers = addHitHelpers(room);
@@ -358,10 +358,11 @@ export async function startRoom(canvas, opts){
   return {
     focusOn, unfocus,
     // admin helpers: swap a picture live (empty url = the baked default) and isolate an object by name
-    async swap(key, url){
-      await swapPicture(room, key, url ? abs(url) : ROOT + 'assets/swap/' + DEFAULT_PIC[key]);
+    async swap(key, url, crop){
+      await swapPicture(room, key, url ? abs(url) : ROOT + 'assets/swap/' + DEFAULT_PIC[key], crop);
       if (focus && focusedName) focusOn(room.getObjectByName(focusedName));
     },
+    crop(key, c){ cropPicture(room, key, c); },
     focusName(name){ const o = room.getObjectByName(name); if (o) { focusedName = name; focusOn(o); } },
     unfocusAll(){ focusedName = null; unfocus(); },
     pause(){ running = false; },

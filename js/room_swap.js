@@ -35,24 +35,34 @@ export function prepareBakedRoom(root){
 
 // Replace a picture at any time, e.g. swapPicture(room, 'rug', 'assets/swap/rug.png')
 //   or a collage slot with a project cover: swapPicture(room, 'collage_4', project.cover)
-export async function swapPicture(root, key, url){
+export async function swapPicture(root, key, url, crop){
   const s = SWAPS[key]; const mesh = root.getObjectByName(s.mesh); if (!mesh) return;
   const tex = await loadTex(url);
   const mat = mesh.material.clone();
   tex.channel = mesh.material.map ? mesh.material.map.channel : 0;   // the rug uses its own pattern UV (2nd UV set)
   mat.map = tex;
   if (s.light) { const lm = await loadTex(SWAP_DIR + s.light); lm.channel = tex.channel; mat.lightMap = lm; mat.lightMapIntensity = 2.0; } // light maps are stored at half strength
-  if (s.fit) coverFit(tex, mesh);
+  if (s.fit) { tex.userData.crop = crop || null; coverFit(tex, mesh); }
   mat.needsUpdate = true; mesh.material = mat;
 }
 
 // Fill the frame like CSS background-size: cover (frames have their own 0..1 UVs).
+// crop = { x, y, z }: x/y pick the visible part (0 = left/top, 0.5 = centre, 1 = right/bottom), z zooms in (1 = just fills).
 function coverFit(t, mesh){
   mesh.geometry.computeBoundingBox(); const b = mesh.geometry.boundingBox; const s = new THREE.Vector3(); b.getSize(s);
   const aspect = Math.max(s.x, s.z) / s.y;   // frames hang on walls: width runs along x or z, height along y
-  const ia = t.image.width / t.image.height;
-  if (ia > aspect) { t.repeat.set(aspect / ia, 1); t.offset.set((1 - aspect / ia) / 2, 0); }
-  else { t.repeat.set(1, ia / aspect); t.offset.set(0, (1 - ia / aspect) / 2); }
+  const ia = t.image.width / t.image.height, c = t.userData.crop || {}, z = Math.max(1, +c.z || 1);
+  const x = c.x ?? 0.5, y = c.y ?? 0.5;
+  let rx = 1, ry = 1;
+  if (ia > aspect) rx = aspect / ia; else ry = ia / aspect;
+  rx /= z; ry /= z;
+  t.repeat.set(rx, ry); t.offset.set((1 - rx) * x, (1 - ry) * y);
+}
+// Move or zoom a collage picture that is already in place (no reload), e.g. from the admin's frame editor.
+export function cropPicture(root, key, crop){
+  const s = SWAPS[key]; const mesh = root.getObjectByName(s?.mesh); const t = mesh?.material?.map;
+  if (!s?.fit || !t?.image) return;
+  t.userData.crop = crop || null; coverFit(t, mesh);
 }
 
 // Call every frame with elapsed seconds: RGB band running round the floor + shelf neon, flickering thruster flames.

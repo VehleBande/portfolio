@@ -48,8 +48,18 @@
 
       <article class="slotcard" id="card-collage">
         <header><h3>Collage wall</h3><button class="pill" data-look="click_collage">Look closer</button></header>
-        <p class="note">Five frames above the bed. Click a frame to change its picture. Pictures are cropped to fill their frame, exactly as shown here.</p>
+        <p class="note">Five frames above the bed. Click a frame to select it, or drop a picture straight onto it. Then drag the picture to reposition it and zoom to resize, like a Canva frame.</p>
         <div class="collage" id="collage"></div>
+        <div class="frame-ed" id="frameEd" hidden>
+          <div class="fe-head"><b id="feTitle">Frame</b><span class="note" style="margin:0">Drag to move · scroll or slide to zoom</span></div>
+          <div class="fe-box" id="feBox"></div>
+          <label class="fe-zoom"><span>Zoom</span><input type="range" id="feZoom" min="1" max="3" step="0.01" value="1"></label>
+          <div class="fe-btns">
+            <button class="pill" id="feChange">Change picture</button>
+            <button class="pill" id="feCenter">Re-centre</button>
+            <button class="pill danger" id="feReset">Use the original</button>
+          </div>
+        </div>
       </article>
 
       <article class="slotcard" id="card-hologram">
