@@ -43,7 +43,10 @@ function renderCommercial(){
   const p = PROJECTS.find(x => x.section === 'commercial');
   if (!p) { $('#commercial').hidden = true; return; }
   $('#commercialBody').innerHTML = `<div class="comm">
-    <img class="main" src="${esc(p.cover)}" alt="${esc(p.title)}" data-project="${esc(p.id)}">
+    <div class="comm-media">
+      <img class="main" src="${esc(p.cover)}" alt="${esc(p.title)}" data-project="${esc(p.id)}">
+      <div class="thumbs">${(p.images||[]).map((im,i) => `<button aria-label="Open image ${i+1}" data-project="${esc(p.id)}" data-index="${i}" style="background-image:url('${esc(im)}')"></button>`).join('')}</div>
+    </div>
     <div>
       <span class="tag">My first commercial model</span>
       <h2>${esc(p.title)}</h2>
@@ -51,7 +54,6 @@ function renderCommercial(){
       <div class="stats">${(p.stats||[]).map(s => `<div class="stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>
       <p class="sub">${esc(p.story)}</p>
       ${p.credit ? `<p class="credit">${esc(p.credit)}</p>` : ''}
-      <div class="thumbs">${(p.images||[]).map((im,i) => `<button aria-label="Open image ${i+1}" data-project="${esc(p.id)}" data-index="${i}" style="background-image:url('${esc(im)}')"></button>`).join('')}</div>
     </div></div>`;
 }
 

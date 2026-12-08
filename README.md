@@ -4,7 +4,7 @@ A static website: an intro, a 3D space room (Three.js) and a scroll version with
 
 ## Add or remove a project
 
-**Easiest: the admin portal.** Open `yoursite/admin`, log in with GitHub, go to Portfolio → Projects, press "Add Project", fill in the form, upload images and publish. The site updates in about a minute.
+**Easiest: Studio, the admin portal.** Open `yoursite/admin`, sign in with your GitHub token, and use the three tabs: **Room** (live 3D preview; change the collage frames, monitor/hologram screen, CV picture and rug), **Projects** (add, edit, reorder, delete; card preview as you type) and **About me** (hologram skill bars, text, links, CV PDF). Press **Publish** to commit everything in one go; the site updates in about a minute. The older form editor is still at `yoursite/admin/cms/`.
 
 **By hand:** put the image in `images/`, then add a block to `content/projects.json`:
 
@@ -46,7 +46,7 @@ Clickable objects are empties named `click_*` in the .glb (meshes are their chil
 
 ### Changing pictures in the room
 
-In `content/site.json` (or /admin → "About me and links" → "Pictures in the 3D room"):
+In `content/site.json` (or Studio at /admin → Room tab):
 
 ```json
 "room": {

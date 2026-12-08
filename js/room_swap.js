@@ -8,7 +8,7 @@ const tl = new THREE.TextureLoader();
 const loadTex = url => new Promise((res, rej) => tl.load(url, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t); }, undefined, rej));
 
 // Base folder for swappable pictures (relative to the site root).
-export const SWAP_DIR = 'assets/swap/';
+export const SWAP_DIR = new URL('../assets/swap/', import.meta.url).href;
 // Which mesh shows which picture, and whether it sits in room lighting (gets the baked light map).
 export const SWAPS = {
   rug:       { mesh: 'Rug',             light: 'rug_light.jpg' },
@@ -73,7 +73,7 @@ export function animateRoomFX(root, t){
 // The rocket that orbits the room (baked path animation, loops forever).
 export async function loadRocket(scene){
   const l = new GLTFLoader();
-  const g = await l.loadAsync('assets/rocket_orbit.glb').catch(() => loadEmbeddedGltf(l, 'assets/rocket_orbit.gltf.json'));
+  const g = await l.loadAsync(new URL('../assets/rocket_orbit.glb', import.meta.url).href).catch(() => loadEmbeddedGltf(l, new URL('../assets/rocket_orbit.gltf.json', import.meta.url).href));
   scene.add(g.scene);
   const mixer = new THREE.AnimationMixer(g.scene);
   g.animations.forEach(a => mixer.clipAction(a).play());

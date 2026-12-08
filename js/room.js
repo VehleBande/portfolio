@@ -136,6 +136,12 @@ function addHitHelpers(room){
 }
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
+// Paths resolve from the site root, so the room also loads inside /admin.
+const ROOT = new URL('../', import.meta.url).href;
+const abs = u => new URL(u, ROOT).href;
+// Default picture for each swap slot (what the bake shipped with).
+const DEFAULT_PIC = { rug: 'rug.jpg', cv: 'cv.png', hologram: 'hologram.png', collage_1: 'collage_1.png', collage_2: 'collage_2.png', collage_3: 'collage_3.png', collage_4: 'collage_4.png', collage_5: 'collage_5.png' };
+
 export async function startRoom(canvas, opts){
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -165,8 +171,8 @@ export async function startRoom(canvas, opts){
   const loadRoom = async type => {
     const draco = new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href).setDecoderConfig({ type });
     const loader = new GLTFLoader().setDRACOLoader(draco);
-    try { return await loader.loadAsync('assets/room.glb', e => opts.onProgress?.(e.loaded)); }
-    catch (err) { opts.onProgress?.(0); return await loadEmbeddedGltf(loader, 'assets/room.gltf.json'); } // preview builds ship the room as embedded glTF
+    try { return await loader.loadAsync(ROOT + 'assets/room.glb', e => opts.onProgress?.(e.loaded)); }
+    catch (err) { opts.onProgress?.(0); return await loadEmbeddedGltf(loader, ROOT + 'assets/room.gltf.json'); } // preview builds ship the room as embedded glTF
     finally { draco.dispose(); }
   };
   let gltf;
@@ -186,8 +192,8 @@ export async function startRoom(canvas, opts){
   // swap in pictures from content/site.json; empty values keep what's baked in
   const sw = opts.swaps || {};
   const jobs = [];
-  for (const key of ['rug', 'cv', 'hologram']) if (sw[key]) jobs.push(swapPicture(room, key, sw[key]));
-  (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), url)); });
+  for (const key of ['rug', 'cv', 'hologram']) if (sw[key]) jobs.push(swapPicture(room, key, abs(sw[key])));
+  (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), abs(url))); });
   (await Promise.allSettled(jobs)).forEach(r => r.status === 'rejected' && console.warn('picture swap failed', r.reason));
 
   const animHelpers = addHitHelpers(room);
@@ -348,8 +354,16 @@ export async function startRoom(canvas, opts){
   }
   requestAnimationFrame(frame);
   opts.onReady?.();
+  let focusedName = null;
   return {
     focusOn, unfocus,
+    // admin helpers: swap a picture live (empty url = the baked default) and isolate an object by name
+    async swap(key, url){
+      await swapPicture(room, key, url ? abs(url) : ROOT + 'assets/swap/' + DEFAULT_PIC[key]);
+      if (focus && focusedName) focusOn(room.getObjectByName(focusedName));
+    },
+    focusName(name){ const o = room.getObjectByName(name); if (o) { focusedName = name; focusOn(o); } },
+    unfocusAll(){ focusedName = null; unfocus(); },
     pause(){ running = false; },
     resume(){ if (!running) { running = true; clock.getDelta(); requestAnimationFrame(frame); } }
   };

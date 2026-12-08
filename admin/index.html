@@ -4,10 +4,118 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Portfolio admin</title>
+<title>Studio · portfolio admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
-<!-- Master portal: log in with GitHub, add or remove projects, upload images. -->
-<script src="https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js"></script>
+<!-- Studio: the master portal. Edit the room pictures, projects and About me with live previews,
+     then publish everything to GitHub in one commit. The old form-style editor is still at /admin/cms/. -->
+<header class="top">
+  <div class="brand"><span class="dot"></span><b>STUDIO</b><span class="sub" id="who">not signed in</span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="room" class="on">Room</button>
+    <button role="tab" data-tab="projects">Projects</button>
+    <button role="tab" data-tab="about">About me</button>
+  </nav>
+  <div class="actions">
+    <a class="ghost" href="../" target="_blank" rel="noopener">View site ↗</a>
+    <button class="ghost" id="discard" hidden>Discard</button>
+    <button class="publish" id="publish" disabled>No changes</button>
+  </div>
+</header>
+
+<main>
+  <!-- ROOM -->
+  <section class="tab" id="tab-room">
+    <div class="stage">
+      <canvas id="roomCanvas"></canvas>
+      <div class="stage-ui">
+        <span class="hint" id="stageHint">Loading the room…</span>
+        <button class="pill" id="backToRoom" hidden>← Whole room</button>
+      </div>
+    </div>
+    <div class="panel" id="roomPanel">
+      <p class="lead">Every picture change shows up in the room straight away. Nothing goes live until you press <b>Publish</b>.</p>
+
+      <article class="slotcard" id="card-collage">
+        <header><h3>Collage wall</h3><button class="pill" data-look="click_collage">Look closer</button></header>
+        <p class="note">Five frames above the bed. Click a frame to change its picture. Pictures are cropped to fill their frame, exactly as shown here.</p>
+        <div class="collage" id="collage"></div>
+      </article>
+
+      <article class="slotcard" id="card-hologram">
+        <header><h3>Monitor (hologram screen)</h3><button class="pill" data-look="click_about">Look closer</button></header>
+        <p class="note">The wide screen on the desk. Best size 1860 × 1000.</p>
+        <div class="single wide" data-slot="hologram"></div>
+      </article>
+
+      <article class="slotcard" id="card-cv">
+        <header><h3>CV on the clipboard</h3><button class="pill" data-look="click_clipboard">Look closer</button></header>
+        <p class="note">A picture of your CV's first page (A4, portrait). The PDF people download is under About me.</p>
+        <div class="single a4" data-slot="cv"></div>
+      </article>
+
+      <article class="slotcard" id="card-rug">
+        <header><h3>Rug</h3><button class="pill" data-look="Rug">Look closer</button></header>
+        <p class="note">A square pattern. The room's lighting stays on top of it.</p>
+        <div class="single square" data-slot="rug"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section class="tab" id="tab-projects" hidden>
+    <aside class="list">
+      <button class="add" id="addProject">+ New project</button>
+      <div id="projList"></div>
+    </aside>
+    <div class="editor" id="projEditor"></div>
+    <aside class="preview" id="projPreview"></aside>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="tab" id="tab-about" hidden>
+    <div class="editor" id="aboutEditor"></div>
+    <aside class="preview" id="aboutPreview"></aside>
+  </section>
+</main>
+
+<!-- sign in -->
+<dialog id="signin">
+  <form method="dialog" id="signinForm">
+    <h2>Sign in to publish</h2>
+    <p>Paste your GitHub token (fine-grained, <b>Contents: read and write</b> on <code>VehleBande/portfolio</code>). It stays in this browser and is only sent to GitHub.</p>
+    <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a token on GitHub ↗</a></p>
+    <label>Token <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="row"><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <p class="err" id="signinErr" hidden></p>
+    <div class="row end"><button type="button" class="ghost" id="signinLater">Just look around</button><button type="submit" class="publish" id="signinGo">Sign in</button></div>
+  </form>
+</dialog>
+
+<!-- picture picker -->
+<dialog id="picker">
+  <div class="pick-wrap">
+    <header><h2 id="pickTitle">Choose a picture</h2><button class="ghost" id="pickClose">Close</button></header>
+    <div class="pick-actions">
+      <label class="drop" id="pickDrop"><input type="file" accept="image/*" id="pickFile" hidden><b>Upload a new picture</b><span>or drop it here</span></label>
+      <button class="ghost" id="pickReset">Use the original from the bake</button>
+    </div>
+    <p class="note">Or pick one already on your site:</p>
+    <div class="pick-grid" id="pickGrid"></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="studio.js"></script>
 </body>
 </html>
