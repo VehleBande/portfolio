@@ -65,24 +65,31 @@ function gradTex(stops, w = 4, h = 128, horizontalFade = false){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function addTubeLight(room){
-  const warm = new THREE.Color('#fff0d8');
-  const curve = new THREE.CatmullRomCurve3(TUBE.map(([x, y, z]) => new THREE.Vector3(x + 0.015, y - 0.045, z)));
-  const strip = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.022, 8), new THREE.MeshBasicMaterial({ color: warm.clone().multiplyScalar(2.4), toneMapped: false }));
-  strip.name = 'Tube_Light_Glow'; room.add(strip);
-  // light sheet: a ribbon hanging from the bar, leaning into the room, bright at the top and fading out
+  // the tube itself is Ayush's baked panel; this only adds the light it throws
+  const curve = new THREE.CatmullRomCurve3(TUBE.map(([x, y, z]) => new THREE.Vector3(x + 0.02, y - 0.03, z)));
+  const add = (mesh, name) => { mesh.name = name; mesh.renderOrder = 2; room.add(mesh); };
+  const glowMat = (stops, opacity, fadeX) => new THREE.MeshBasicMaterial({ map: gradTex(stops, 4, 128, fadeX), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  // light sheet: hangs from the bar and spills down onto the bed, fading as it goes
   const n = 48, pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n);
-    pos.push(p.x, p.y, p.z, p.x + 0.9, p.y - 1.9, p.z); uv.push(i / n, 0, i / n, 1);
+    pos.push(p.x, p.y, p.z, -0.75, 0.5, p.z * 0.95); uv.push(i / n, 0, i / n, 1);
     if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const sheetMat = new THREE.MeshBasicMaterial({ map: gradTex([[0, '#fff0d8'], [0.25, '#ffe2b866'], [1, '#00000000']], 4, 128, true), transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const sheet = new THREE.Mesh(g, sheetMat); sheet.name = 'Tube_Light_Sheet'; room.add(sheet);
-  // warm wash on the wall below the bar
-  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.9), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#ffe7c4'], [0.35, '#ffe2b855'], [1, '#00000000']], 4, 128, true), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  wash.rotation.y = Math.PI / 2; wash.position.set(-1.465, 1.65, 0.07); wash.name = 'Tube_Light_Wash'; room.add(wash);
+  add(new THREE.Mesh(g, glowMat([[0, '#fff0d8'], [0.3, '#ffe2b85e'], [0.8, '#ffdcb01e'], [1, '#00000000']], 0.5, true)), 'Tube_Light_Sheet');
+  // warm wash down the wall behind the bed, all the way to the mattress
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.35), glowMat([[0, '#ffe7c4'], [0.4, '#ffe2b860'], [0.85, '#ffdcb020'], [1, '#00000000']], 0.45, true));
+  wash.rotation.y = Math.PI / 2; wash.position.set(-1.465, 1.6, 0.07); add(wash, 'Tube_Light_Wash');
+  // soft pool of light on the bed itself
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), rg = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, '#ffd9a8'); rg.addColorStop(0.45, '#ffcf9466'); rg.addColorStop(1, '#00000000');
+  x.fillStyle = rg; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(-1.05, 0.5, 0.1); add(pool, 'Tube_Light_Pool');
 }
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
