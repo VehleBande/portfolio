@@ -1,6 +1,6 @@
 {
   "name": "Vehle Bande",
-  "handle": "vehle_bande",
+  "handle": "VehleBande",
   "role": "Game developer & 3D artist",
   "intro": "I'm a Blender artist who wants to build worlds people get lost in. I model, sculpt, rig and texture, and now I'm learning to make it all playable in Unity.",
   "about": [
@@ -43,7 +43,7 @@
     {
       "name": "Geometry nodes",
       "level": "Up next",
-      "value": 0
+      "value": 10
     }
   ],
   "inspirations": {
@@ -109,7 +109,7 @@
     "cv": "",
     "hologram": "",
     "collage": [
-      "images/phone-concept.jpg",
+      "images/anvil.jpg",
       "images/stylized-bust.jpg",
       "images/spidey-render.jpg",
       "images/mascot-robot.jpg",
