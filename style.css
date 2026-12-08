@@ -51,6 +51,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offse
 .drawer .about,.drawer .hero{grid-template-columns:1fr}
 @keyframes slide{from{transform:translateX(40px);opacity:0}}
 .close{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff14;font-size:26px;line-height:1}
+.drawer>.close{position:sticky;top:-46px;left:0;display:grid;place-items:center;margin:-46px 0 2px -14px;z-index:6;background:#2a2550e6;backdrop-filter:blur(6px);box-shadow:0 4px 14px #0006}   /* stays top-left while the sidebar scrolls */
 .close:hover{background:var(--red)}
 
 /* scroll page */
