@@ -171,7 +171,14 @@ function openSection(target){
   copy.querySelectorAll('.holo').forEach(h => h.classList.add('play'));
   copy.querySelectorAll('video').forEach(v => { v.muted = true; v.play?.().catch(()=>{}); });
   body.append(copy); $('#drawer').hidden = false; $('#roomHint').hidden = true;
+  openedAt = performance.now();
 }
+// Phones send a click a moment after a tap. If the sidebar has just opened under the finger, that click
+// must not press whatever button or tab now sits there, so clicks in the sidebar are ignored for a moment.
+let openedAt = -1e9;
+document.addEventListener('click', e => {
+  if (performance.now() - openedAt < 600 && e.target.closest?.('#drawer')) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 function closeDrawer(){ $('#drawer').hidden = true; roomApi?.unfocus(); }
 $('#drawerClose').onclick = closeDrawer;
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { roomApi?.unfocus(); openSection(b.dataset.open); });
