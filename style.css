@@ -63,6 +63,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offse
 .band>*{max-width:1200px;margin-left:auto;margin-right:auto}
 .alt{background:var(--bg2)}
 .sub{color:var(--mute);max-width:65ch;margin:0 0 22px}
+.comm .sub{max-width:none}
 .note{color:var(--mute);font-size:14px}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center;background:radial-gradient(ellipse at 85% 30%,#2d2066 0,var(--bg) 65%)}
 .hero>*{max-width:none;margin:0}
