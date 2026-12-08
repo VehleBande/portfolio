@@ -104,6 +104,36 @@ function addTubeLight(room){
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.8), pool.material.clone());
   floor.material.opacity = 0.18; floor.rotation.x = -Math.PI / 2; floor.position.set(-0.4, 0.025, 0.1); add(floor, 'Tube_Light_Floor');
 }
+// Extra hit areas and markers. The porthole's glass is empty, so a hidden disc fills it to make the whole window clickable.
+// The phone is tiny, so a floating contact badge bobs above it (also clickable) with a pulse ring on the desk.
+function addHitHelpers(room){
+  const win = room.getObjectByName('click_window');
+  if (win) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.MeshBasicMaterial({ visible: false }));
+    disc.name = 'Window_Hit'; disc.position.set(0, 1.53, -1.22); room.add(disc); win.attach(disc);
+  }
+  const phone = room.getObjectByName('click_phone'); if (!phone) return null;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const halo = x.createRadialGradient(128, 128, 40, 128, 128, 126); halo.addColorStop(0, '#7fe0d655'); halo.addColorStop(1, '#7fe0d600');
+  x.fillStyle = halo; x.fillRect(0, 0, 256, 256);
+  x.beginPath(); x.arc(128, 128, 70, 0, Math.PI * 2); x.fillStyle = '#12102acc'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#7fe0d6'; x.stroke();
+  // envelope
+  x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#f08a50';
+  x.strokeRect(88, 100, 80, 56); x.beginPath(); x.moveTo(90, 104); x.lineTo(128, 134); x.lineTo(166, 104); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+  badge.material.color.setScalar(1.15); badge.scale.setScalar(0.5); badge.name = 'Contact_Badge'; badge.renderOrder = 3;
+  const box = new THREE.Box3().setFromObject(phone), ctr = box.getCenter(new THREE.Vector3());
+  badge.position.set(ctr.x, box.max.y + 0.42, ctr.z); room.add(badge); phone.attach(badge);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.18, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe0d6').multiplyScalar(1.3), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(ctr.x, box.max.y + 0.005, ctr.z); ring.name = 'Contact_Ring'; room.add(ring);
+  const by = badge.position.y;
+  return t => {
+    badge.position.y = by + Math.sin(t * 2) * 0.03;
+    const k = (t * 0.6) % 1; ring.scale.setScalar(1 + k * 1.4); ring.material.opacity = 0.8 * (1 - k);
+  };
+}
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
 export async function startRoom(canvas, opts){
@@ -160,6 +190,7 @@ export async function startRoom(canvas, opts){
   (sw.collage || []).slice(0, 5).forEach((url, i) => { if (url) jobs.push(swapPicture(room, 'collage_' + (i + 1), url)); });
   (await Promise.allSettled(jobs)).forEach(r => r.status === 'rejected' && console.warn('picture swap failed', r.reason));
 
+  const animHelpers = addHitHelpers(room);
   // clickables: each gets its own materials so it can light up on its own
   const clickables = [];
   room.traverse(o => {
@@ -244,6 +275,7 @@ export async function startRoom(canvas, opts){
       if (focus) fScene.remove(focus.group);
       obj.updateWorldMatrix(true, true);
       const clone = obj.clone(true);
+      ["Contact_Badge", "Window_Hit"].forEach(n => clone.getObjectByName(n)?.removeFromParent());
       obj.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
       clone.traverse(m => { if (m.isMesh) m.material = studioMat(m.material.clone()); });
       const group = new THREE.Group(); group.add(clone);
@@ -289,7 +321,7 @@ export async function startRoom(canvas, opts){
     if (flyT < 1) { flyT = Math.min(1, flyT + dt / 2.2); const k = 1 - (1 - flyT) ** 3; camera.position.lerpVectors(START, FINAL, k); }
     if (!calm) {
       room.position.y = Math.sin(t * 0.6) * 0.03;
-      animateRoomFX(room, t);
+      animateRoomFX(room, t); animHelpers?.(t);
       rocketMixer?.update(dt);
       if (beam) beam.material.opacity = 0.75 + 0.2 * Math.sin(t * 2.3);
     }

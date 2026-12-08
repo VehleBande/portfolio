@@ -1,4 +1,4 @@
-# Ayush Garg portfolio
+# Vehle Bande portfolio
 
 A static website: an intro, a 3D space room (Three.js) and a scroll version with the same content. No build step.
 
