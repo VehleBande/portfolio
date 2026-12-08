@@ -231,7 +231,9 @@ export async function startRoom(canvas, opts){
   const consoleOnly = splitDock(room.getObjectByName('click_console_props'));
   const wiggly = [['click_console', true, consoleOnly], ['click_plushie', false]].map(([n, float, part]) => {
     const pivot = pivotAtBase(part || room.getObjectByName(n)); const c = clickables.find(c => c.obj.name === n);
-    return pivot && c ? { pivot, c, float, w: 0 } : null;
+    if (!pivot || !c) return null;
+    const axis = new THREE.Vector3(1, 0, 0).transformDirection(new THREE.Matrix4().extractRotation(pivot.parent.matrixWorld).invert());   // world X in the pivot's parent space
+    return { pivot, c, float, w: 0, axis };
   }).filter(Boolean);
 
   // the chair hovers on its little thruster
@@ -513,9 +515,8 @@ export async function startRoom(canvas, opts){
       for (const wg of wiggly) {
         wg.w += ((wg.c === hovered ? 1 : 0) - wg.w) * Math.min(1, dt * 6);
         const w = wg.w, p = wg.pivot;
-        p.position.y = p.userData.y + (wg.float ? 0.03 + 0.025 * Math.sin(t * 1.6) : 0) + w * 0.025 * Math.abs(Math.sin(t * 9));
-        p.rotation.z = w * 0.13 * Math.sin(t * 13);
-        p.rotation.y = (wg.float ? 0.06 * Math.sin(t * 0.8) : 0) + w * 0.12 * Math.sin(t * 7);
+        p.position.y = p.userData.y + (wg.float ? 0.03 + 0.025 * Math.sin(t * 1.6) : 0);   // idle: straight up and down only
+        p.quaternion.setFromAxisAngle(wg.axis, w * 0.14 * Math.sin(t * 10));               // hover: a small rock about Blender's X axis
       }
       // the About hologram scrolls down a little, then gets sucked back up to the top
       const hm = holo?.material.map;
