@@ -114,6 +114,17 @@
       "images/spidey-render.jpg",
       "images/mascot-robot.jpg",
       "images/anvil.jpg"
+    ],
+    "collageCrop": [
+      null,
+      null,
+      {
+        "x": 0.5,
+        "y": 0.5,
+        "z": 1.86
+      },
+      null,
+      null
     ]
   }
 }
