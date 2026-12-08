@@ -42,6 +42,17 @@ function fullerFlames(mesh, [edge, mid, core]){
   mesh.material.map = t; mesh.material.needsUpdate = true;
 }
 // The neon ring's travelling band: cyan base with a deep blue wave running round it (the export had white + orange)
+// The floor ring's last segment runs its UVs from ~0.97 back to 0, squeezing the whole gradient into one patch.
+// Split it off and push those UVs past 1 so the band flows straight across the join.
+function fixNeonSeam(root){
+  const m = root.getObjectByName('Neon_Flow_Floor'); if (!m?.geometry) return;
+  const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i += 3) {
+    const u = [uv.getX(i), uv.getX(i + 1), uv.getX(i + 2)];
+    if (Math.max(...u) - Math.min(...u) > 0.5) for (let k = 0; k < 3; k++) if (u[k] < 0.5) uv.setX(i + k, u[k] + 1);
+  }
+  uv.needsUpdate = true; m.geometry = g;
+}
 function neonBand(root, base, band){
   const c = document.createElement('canvas'); c.width = 512; c.height = 4;
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 512, 0);
@@ -132,7 +143,7 @@ export async function startRoom(canvas, opts){
   prepareBakedRoom(room);
   boostGlow(room);
   fullerFlames(room.getObjectByName('Thruster_Flames'), ['#5f8cff', '#bcd4ff', '#ffffff']);
-  neonBand(room, '#3cdccc', '#1230c8');
+  fixNeonSeam(room); neonBand(room, '#3cdccc', '#1230c8');
   addTubeLight(room);
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
