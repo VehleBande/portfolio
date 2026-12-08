@@ -49,7 +49,7 @@ addEventListener('beforeunload', e => { if (!$('#publish').disabled) { e.prevent
 
 // ---------- GitHub ----------
 async function gh(path, opts = {}){
-  const r = await fetch(API + path, { ...opts, headers: { Authorization: 'Bearer ' + S.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) } });
+  const r = await fetch(API + path, { cache: 'no-store', ...opts, headers: { Authorization: 'Bearer ' + S.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) } });
   if (!r.ok) throw new Error(`GitHub said ${r.status}: ${(await r.text()).slice(0, 160)}`);
   return r.status === 204 ? null : r.json();
 }
@@ -68,8 +68,6 @@ async function publish(){
   if (!S.token) return openSignin(true);
   const b = $('#publish'); b.disabled = true; b.textContent = 'Publishing…';
   try {
-    const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
-    const head = await gh(`/repos/${REPO}/git/commits/${ref.object.sha}`);
     const out = new Map(S.files);
     const json = o => ({ blob: new Blob([JSON.stringify(o, null, 2) + '\n'], { type: 'application/json' }) });
     out.set('content/site.json', json(S.site));
@@ -79,9 +77,16 @@ async function publish(){
       const blob = await gh(`/repos/${REPO}/git/blobs`, { method: 'POST', body: JSON.stringify({ content: await b64(f.blob), encoding: 'base64' }) });
       tree.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
     }
-    const t = await gh(`/repos/${REPO}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: head.tree.sha, tree }) });
-    const c = await gh(`/repos/${REPO}/git/commits`, { method: 'POST', body: JSON.stringify({ message: 'Update portfolio from Studio', tree: t.sha, parents: [head.sha] }) });
-    await gh(`/repos/${REPO}/git/refs/heads/${BRANCH}`, { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) });
+    // Read the branch head fresh (never from cache) right before committing. If the site moved on in the
+    // meantime (someone else pushed), build the commit again on top of the new head; nothing is overwritten.
+    for (let attempt = 1; ; attempt++) {
+      const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
+      const head = await gh(`/repos/${REPO}/git/commits/${ref.object.sha}`);
+      const t = await gh(`/repos/${REPO}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: head.tree.sha, tree }) });
+      const c = await gh(`/repos/${REPO}/git/commits`, { method: 'POST', body: JSON.stringify({ message: 'Update portfolio from Studio', tree: t.sha, parents: [head.sha] }) });
+      try { await gh(`/repos/${REPO}/git/refs/heads/${BRANCH}`, { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) }); break; }
+      catch (e) { if (attempt >= 4 || !/ 422/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 800 * attempt)); }
+    }
     for (const [p, f] of S.files) S.shown.set(p, f.url);
     S.files.clear(); S.orig = snapshot();
     toast('Published! The live site updates in about a minute.', 5000);
@@ -122,9 +127,14 @@ async function prepareImage(file, { keepPng = false } = {}){
   const bmp = await createImageBitmap(file);
   const max = 2048, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const png = keepPng && file.type === 'image/png';
-  if (k === 1 && file.size < 1.5e6 && /image\/(jpeg|png|webp)/.test(file.type)) return { blob: file, ext: file.type.split('/')[1].replace('jpeg', 'jpg') };
+  if (k === 1 && file.size < 1.5e6 && (/image\/(jpeg|webp)/.test(file.type) || png)) return { blob: file, ext: file.type.split('/')[1].replace('jpeg', 'jpg') };
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const x = c.getContext('2d');
+  if (!png) {   // renders with a transparent background would turn black as JPEG: put them on a soft studio backdrop
+    const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, '#4a5a8c'); g.addColorStop(1, '#1f2645');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  }
+  x.drawImage(bmp, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.88));
   return { blob, ext: png ? 'png' : 'jpg' };
 }
