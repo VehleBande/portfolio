@@ -175,3 +175,20 @@ dialog::backdrop{background:#05040ecc;backdrop-filter:blur(4px)}
   .brand .sub,.actions .ghost{display:none}
   .tabs button{padding:6px 10px}
 }
+
+/* journey steps */
+.step{display:grid;grid-template-columns:30px 1fr auto;gap:10px;background:var(--bg2);border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.step .sn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--cyan);color:var(--cyan);font:900 13px Doto,monospace}
+.step .sbody{display:grid;gap:6px}
+.step textarea{min-height:64px}
+.step .smedia{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.step .smedia i{width:70px;height:48px;border-radius:8px;background:#000 center/cover}
+.step .sctl{display:flex;flex-direction:column;gap:6px}
+.journey{list-style:none;margin:0;padding:0}
+.journey li{display:grid;grid-template-columns:26px 1fr;gap:10px;margin-bottom:12px}
+.journey .j-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--cyan);color:var(--cyan);font:900 12px Doto,monospace}
+.journey p{margin:2px 0 6px}
+.journey img{width:100%;border-radius:8px}
+.j-empty{margin-top:14px;border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center;display:flex;flex-direction:column}
+.j-empty b{font:900 16px Doto,monospace;color:var(--orange)}
+.j-empty span{color:var(--mute);font-size:13px}

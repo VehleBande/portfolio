@@ -60,8 +60,8 @@ function renderCommercial(){
 const gameColours = ['#ff9a3c,#ef4b45','#4fd8ff,#6b5cff','#ffd166,#ff9a3c','#7cf2a6,#4fd8ff','#ef4b45,#6b5cff'];
 function renderGames(){
   $('#gamesGrid').innerHTML = PROJECTS.filter(p => p.section === 'games').map((p,i) => `
-    <article class="game" style="--g:linear-gradient(120deg,${gameColours[i%5]})">
-      <h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></article>`).join('');
+    <button class="game" data-project="${esc(p.id)}" style="--g:linear-gradient(120deg,${gameColours[i%5]})">
+      <h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><span class="more">${p.journey?.length ? 'See the journey →' : 'Open →'}</span></button>`).join('');
 }
 
 function renderSite(){
@@ -86,6 +86,15 @@ function renderSite(){
 }
 
 // ---------- project modal ----------
+// The journey: a step-by-step timeline (title, text, optional picture or clip), added in Studio.
+function journeyHtml(p){
+  const steps = (p.journey || []).filter(j => j.title || j.text || j.image || j.video);
+  if (steps.length) return `<h3 class="j-head">The journey</h3><ol class="journey">${steps.map((j, i) => `<li><span class="j-n">${i + 1}</span><div>
+      ${j.title ? `<h4>${esc(j.title)}</h4>` : ''}${j.text ? `<p>${esc(j.text)}</p>` : ''}
+      ${j.video ? `<video src="${esc(j.video)}" controls muted loop playsinline></video>` : j.image ? `<img src="${esc(j.image)}" alt="${esc(j.title || p.title)}" loading="lazy">` : ''}</div></li>`).join('')}</ol>`;
+  if (p.section === 'games') return `<div class="j-empty"><b>Content not uploaded yet</b><span>The journey of building this game is coming soon.</span></div>`;
+  return '';
+}
 function openProject(id, index = 0){
   const p = byId(id); if (!p) return;
   const imgs = p.images || [];
@@ -96,7 +105,8 @@ function openProject(id, index = 0){
     <h2 id="mTitle" style="margin-top:14px">${esc(p.title)}</h2>
     <p>${esc(p.story || p.summary)}</p>
     ${p.credit ? `<p class="credit">${esc(p.credit)}</p>` : ''}
-    <div class="tools">${(p.tools||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>`;
+    <div class="tools">${(p.tools||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+    ${journeyHtml(p)}`;
   $('#modal').hidden = false; $('#modalClose').focus();
 }
 $('#modalBody').addEventListener('click', e => {

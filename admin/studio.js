@@ -139,7 +139,7 @@ async function addUpload(file, opts){
 }
 function allImages(){
   const set = new Set();
-  for (const p of S.projects) { if (p.cover) set.add(p.cover); (p.images || []).forEach(i => set.add(i)); }
+  for (const p of S.projects) { if (p.cover) set.add(p.cover); (p.images || []).forEach(i => set.add(i)); (p.journey || []).forEach(j => j.image && set.add(j.image)); }
   (S.site.room?.collage || []).forEach(i => i && set.add(i));
   for (const k of ['rug', 'cv', 'hologram']) if (S.site.room?.[k]) set.add(S.site.room[k]);
   for (const k of S.files.keys()) if (!k.endsWith('.mp4')) set.add(k);
@@ -247,7 +247,7 @@ function renderList(){
   $('#projList').innerHTML = SECTIONS.map(([k, label]) => {
     const items = S.projects.filter(p => p.section === k);
     if (!items.length) return '';
-    return `<div class="group"><h4>${esc(label)}</h4>${items.map(p => `<button class="item${p.id === S.sel ? ' on' : ''}" data-id="${esc(p.id)}"><i style="background-image:url('${esc(src(p.cover))}')"></i><b>${esc(p.title || 'Untitled')}</b></button>`).join('')}</div>`;
+    return `<div class="group"><h4>${esc(label)}</h4>${items.map(p => `<button class="item${p.id === S.sel ? ' on' : ''}" data-id="${esc(p.id)}"><i style="${thumb(p)}"></i><b>${esc(p.title || 'Untitled')}</b></button>`).join('')}</div>`;
   }).join('');
 }
 $('#projList').addEventListener('click', e => { const b = e.target.closest('.item'); if (b) { S.sel = b.dataset.id; renderProjects(); } });
@@ -258,6 +258,8 @@ $('#addProject').onclick = () => {
   $('#projEditor [data-k=title]')?.select();
 };
 const cur = () => S.projects.find(p => p.id === S.sel);
+// games have no cover; the site paints them with a colour band, so show the same here
+const thumb = p => p.cover ? `background-image:url('${esc(src(p.cover))}')` : `background-image:linear-gradient(120deg,#ff9a3c,#6b5cff)`;
 
 function renderEditor(){
   const p = cur(), ed = $('#projEditor');
@@ -272,11 +274,12 @@ function renderEditor(){
     <label class="field"><span>One-line summary</span><input data-k="summary" value="${esc(p.summary)}" placeholder="Shown under the title on the card"></label>
     <label class="field"><span>The story behind it</span><textarea data-k="story" placeholder="What you made, what you learned">${esc(p.story)}</textarea></label>
     <div class="field"><span>Pictures</span><small style="margin:0 0 8px">The first one with the orange outline is the cover. Drop pictures on the + tile to add them.</small><div class="gallery" id="gallery"></div></div>
+    <div class="field"><span>The journey ${p.section === 'games' ? '(shown when someone opens this game)' : '(optional)'}</span><small style="margin:0 0 8px">Steps of how you built it: what you did, what broke, what you learned. Each step can have a picture or a short clip. ${p.section === 'games' ? 'With no steps the site shows “Content not uploaded yet”.' : ''}</small><div id="journey"></div><button class="addrow" data-act="addstep">+ Add a step</button></div>
     <div class="field"><span>Video (mp4, optional)</span><div class="filebox">${p.video ? `<code>${esc(p.video)}</code><button class="mini" data-act="novideo">Remove</button>` : '<span class="note" style="margin:0">No video</span>'}<label class="pill" style="cursor:pointer">${p.video ? 'Replace' : 'Add video'}<input type="file" accept="video/mp4" hidden id="videoFile"></label></div></div>
     <div class="field"><span>Tools and skills</span><div class="chips" id="toolChips"></div><small>Press Enter after each one.</small></div>
     <div class="field"><span>Big numbers (optional)</span><div class="rows" id="stats"></div><button class="addrow" data-act="addstat">+ Add a number</button></div>
     <label class="field"><span>Credit or note (optional)</span><input data-k="credit" value="${esc(p.credit)}"></label>`;
-  renderGallery(); chips($('#toolChips'), p.tools || (p.tools = []), refreshSide); renderStats();
+  renderGallery(); renderJourney(); chips($('#toolChips'), p.tools || (p.tools = []), refreshSide); renderStats();
 }
 function renderGallery(){
   const p = cur(), imgs = p.images || (p.images = []);
@@ -309,6 +312,7 @@ $('#projEditor').addEventListener('click', async e => {
     if (other) { const a = S.projects.indexOf(p), b = S.projects.indexOf(other); [S.projects[a], S.projects[b]] = [other, p]; renderList(); changed(); }
   }
   if (act === 'novideo') { delete p.video; renderEditor(); refreshSide(); }
+  if (act === 'addstep') { (p.journey || (p.journey = [])).push({ title: '', text: '' }); renderJourney(); refreshSide(); $('#journey .step:last-child input')?.focus(); }
   if (act === 'addstat') { (p.stats || (p.stats = [])).push({ value: '', label: '' }); renderStats(); }
 });
 $('#projEditor').addEventListener('input', e => {
@@ -327,6 +331,31 @@ $('#projEditor').addEventListener('change', async e => {
   if (e.target.id !== 'videoFile' || !e.target.files.length) return;
   const path = await addUpload(e.target.files[0]); if (path) { cur().video = path; renderEditor(); refreshSide(); }
 });
+function renderJourney(){
+  const p = cur(), js = p.journey || (p.journey = []), el = $('#journey');
+  el.innerHTML = js.map((j, i) => `<div class="step" data-j="${i}"><span class="sn">${i + 1}</span>
+    <div class="sbody"><input data-jk="title" value="${esc(j.title)}" placeholder="Step title, e.g. Got the rocket to fly">
+      <textarea data-jk="text" placeholder="What happened in this step">${esc(j.text)}</textarea>
+      <div class="smedia">${j.video ? `<code>${esc(j.video)}</code>` : j.image ? `<i style="background-image:url('${esc(src(j.image))}')"></i>` : ''}
+        <label class="pill" style="cursor:pointer">${j.image || j.video ? 'Replace picture or clip' : '+ Picture or clip'}<input type="file" accept="image/*,video/mp4" hidden data-jfile="${i}"></label>
+        ${j.image || j.video ? `<button class="mini" data-jx="media">Remove media</button>` : ''}</div></div>
+    <div class="sctl">${i ? '<button class="mini" data-jx="up" aria-label="Move up">↑</button>' : ''}<button class="mini" data-jx="del" aria-label="Delete step">✕</button></div></div>`).join('');
+  el.oninput = e => { e.stopPropagation(); const st = e.target.closest('.step'), k = e.target.dataset.jk; if (!st || !k) return; js[+st.dataset.j][k] = e.target.value; refreshSide(); };
+  el.onclick = e => {
+    const x = e.target.dataset.jx; if (!x) return; e.stopPropagation();
+    const i = +e.target.closest('.step').dataset.j;
+    if (x === 'del') js.splice(i, 1);
+    if (x === 'up') [js[i - 1], js[i]] = [js[i], js[i - 1]];
+    if (x === 'media') { delete js[i].image; delete js[i].video; }
+    renderJourney(); refreshSide();
+  };
+  el.onchange = async e => {
+    const i = e.target.dataset.jfile; if (i == null || !e.target.files.length) return; e.stopPropagation();
+    const f = e.target.files[0], path = await addUpload(f); if (!path) return;
+    delete js[i].image; delete js[i].video; js[i][f.type.startsWith('video/') ? 'video' : 'image'] = path;
+    renderJourney(); refreshSide();
+  };
+}
 function renderStats(){
   const p = cur(), st = p.stats || [];
   $('#stats').innerHTML = st.map((s, i) => `<div class="row"><input data-s="value" data-i="${i}" value="${esc(s.value)}" placeholder="~20"><input data-s="label" data-i="${i}" value="${esc(s.label)}" placeholder="sales"><button class="mini" data-sdel="${i}" aria-label="Remove">✕</button></div>`).join('');
@@ -351,7 +380,7 @@ function renderPreview(){
   if (!p) { pv.innerHTML = ''; return; }
   const sec = SECTIONS.find(s => s[0] === p.section)?.[1] || '';
   pv.innerHTML = `<h5>Card on the site</h5>
-    <div class="card"><div class="img" style="background-image:url('${esc(src(p.cover))}')"></div><div class="txt"><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></div></div>
+    <div class="card"><div class="img" style="${thumb(p)}"></div><div class="txt"><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></div></div>
     <h5 style="margin-top:22px">When someone opens it</h5>
     <div class="detail"><span class="tag">${esc(sec)}</span><h3>${esc(p.title)}</h3>
       ${p.stats?.length ? `<div class="stats">${p.stats.map(s => `<div><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>` : ''}
@@ -359,7 +388,9 @@ function renderPreview(){
       ${p.tools?.length ? `<div class="tools">${p.tools.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       ${p.credit ? `<p style="font-size:12.5px">${esc(p.credit)}</p>` : ''}
       ${p.images?.length ? `<div class="thumbs">${p.images.map(i => `<i style="background-image:url('${esc(src(i))}')"></i>`).join('')}</div>` : ''}
-      ${p.video ? `<p style="font-size:12.5px;margin-top:8px">▶ has a video</p>` : ''}</div>`;
+      ${p.video ? `<p style="font-size:12.5px;margin-top:8px">▶ has a video</p>` : ''}
+      ${p.journey?.length ? `<h4 style="margin:16px 0 8px;font-family:Doto,monospace">The journey</h4><ol class="journey">${p.journey.map((j, i) => `<li><span class="j-n">${i + 1}</span><div><b>${esc(j.title)}</b><p>${esc(j.text)}</p>${j.image ? `<img src="${esc(src(j.image))}" alt="">` : j.video ? '<p>▶ clip</p>' : ''}</div></li>`).join('')}</ol>`
+        : p.section === 'games' ? '<div class="j-empty"><b>Content not uploaded yet</b><span>Shown until you add journey steps.</span></div>' : ''}</div>`;
 }
 
 // ---------- ABOUT TAB ----------
@@ -451,7 +482,7 @@ function normalize(){
   const s = S.site; room();
   s.about ||= []; s.skills ||= []; s.learning ||= []; s.links ||= []; s.inspirations ||= {};
   for (const k of ['games', 'stories', 'films']) s.inspirations[k] ||= [];
-  for (const p of S.projects) { p.tools ||= []; p.images ||= []; if (p.cover && !p.images.includes(p.cover)) p.images.unshift(p.cover); }
+  for (const p of S.projects) { p.journey ||= []; p.tools ||= []; p.images ||= []; if (p.cover && !p.images.includes(p.cover)) p.images.unshift(p.cover); }
 }
 const published = () => JSON.parse(S.orig)[0].room || {};
 
