@@ -9,7 +9,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareBakedRoom, swapPicture, cropPicture, animateRoomFX, loadRocket, loadEmbeddedGltf } from './room_swap.js';
 
@@ -107,37 +106,13 @@ function addTubeLight(room){
   floor.material.opacity = 0.18; floor.rotation.x = -Math.PI / 2; floor.position.set(-0.4, 0.025, 0.1); add(floor, 'Tube_Light_Floor');
 }
 // Extra hit areas and markers. The porthole's glass is empty, so a hidden disc fills it to make the whole window clickable.
-// The phone is tiny, so a floating contact badge bobs above it (also clickable) with a pulse ring on the desk.
 function addHitHelpers(room){
   const win = room.getObjectByName('click_window');
   if (win) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.MeshBasicMaterial({ visible: false }));
     disc.name = 'Window_Hit'; disc.position.set(0, 1.53, -1.22); room.add(disc); win.attach(disc);
   }
-  const phone = room.getObjectByName('click_phone'); if (!phone) return null;
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const x = c.getContext('2d');
-  const halo = x.createRadialGradient(128, 128, 40, 128, 128, 126); halo.addColorStop(0, '#7fe0d655'); halo.addColorStop(1, '#7fe0d600');
-  x.fillStyle = halo; x.fillRect(0, 0, 256, 256);
-  x.beginPath(); x.arc(128, 128, 70, 0, Math.PI * 2); x.fillStyle = '#12102acc'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#7fe0d6'; x.stroke();
-  // envelope
-  x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#f08a50';
-  x.strokeRect(88, 100, 80, 56); x.beginPath(); x.moveTo(90, 104); x.lineTo(128, 134); x.lineTo(166, 104); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-  badge.material.color.setScalar(1.15); badge.name = 'Contact_Badge'; badge.renderOrder = 3;
-  const box = new THREE.Box3().setFromObject(phone), ctr = box.getCenter(new THREE.Vector3());
-  badge.position.set(ctr.x, box.max.y + 0.42, ctr.z); room.add(badge); phone.attach(badge);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.18, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe0d6').multiplyScalar(1.3), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.set(ctr.x, box.max.y + 0.005, ctr.z); ring.name = 'Contact_Ring'; room.add(ring);
-  const by = badge.position.y;
-  // phones: the badge was too loud on a small screen, so it shrinks there
-  return (t, small) => {
-    const s = small ? 0.62 : 1;
-    badge.scale.setScalar(0.36 * s);
-    badge.position.y = by - (small ? 0.12 : 0.05) + Math.sin(t * 2) * 0.025 * s;
-    const k = (t * 0.6) % 1; ring.scale.setScalar((1 + k * 1.4) * s); ring.material.opacity = 0.7 * (1 - k);
-  };
+  return null;   // the contact badge over the phone was removed at Ayush's request
 }
 function boostGlow(root){ root.traverse(o => { const k = o.isMesh && GLOW[o.material?.name]; if (k && !o.userData.glow) { o.material.color.multiplyScalar(k); o.userData.glow = k; } }); }
 
@@ -160,11 +135,6 @@ export async function startRoom(canvas, opts){
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
-  // the "click me" cue: every few seconds a cyan outline runs round every clickable object, then fades
-  const outline = new OutlinePass(new THREE.Vector2(256, 256), scene, camera, []);
-  outline.visibleEdgeColor.set('#7fe0d6'); outline.hiddenEdgeColor.set('#000000');
-  outline.edgeThickness = 1.6; outline.edgeGlow = 0.6; outline.edgeStrength = 0; outline.enabled = false;
-  composer.addPass(outline);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   let focus = null;   // the focus view (see focusOn below)
@@ -227,25 +197,47 @@ export async function startRoom(canvas, opts){
   const holo = room.getObjectByName('Hologram_Screen');
   const beam = room.getObjectByName('Hologram_Beam');
   if (beam) beam.material.transparent = true;
-  // the collage's backing is part of the wall, so only its pictures get the outline
-  outline.selectedObjects = clickables.flatMap(c => c.obj.name === 'click_collage' ? c.obj.children.filter(m => m.name.startsWith('Collage_Img')) : [c.obj]);
 
+  // The console and its dock are one mesh. Split it into connected pieces; the pieces below the
+  // console (the dock and its light strip) become their own mesh so only the console floats.
+  function splitDock(mesh){
+    const g = mesh?.geometry; if (!g?.index) return mesh;
+    const pos = g.attributes.position, idx = g.index.array, n = pos.count, par = new Int32Array(n).map((_, i) => i);
+    const find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    const join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+    for (let i = 0; i < idx.length; i += 3) { join(idx[i], idx[i + 1]); join(idx[i], idx[i + 2]); }
+    const seen = new Map();
+    for (let i = 0; i < n; i++) { const k = pos.getX(i).toFixed(4) + ',' + pos.getY(i).toFixed(4) + ',' + pos.getZ(i).toFixed(4); seen.has(k) ? join(seen.get(k), i) : seen.set(k, i); }
+    const top = new Map();
+    for (let i = 0; i < n; i++) { const r = find(i); top.set(r, Math.max(top.get(r) ?? -Infinity, pos.getY(i))); }
+    const keep = [], dock = [];
+    for (let i = 0; i < idx.length; i += 3) (top.get(find(idx[i])) < -0.03 ? dock : keep).push(idx[i], idx[i + 1], idx[i + 2]);
+    if (!dock.length) return mesh;
+    const dg = g.clone(); dg.setIndex(dock); g.setIndex(keep);
+    const d = new THREE.Mesh(dg, mesh.material); d.name = 'Console_Dock';
+    d.position.copy(mesh.position); d.quaternion.copy(mesh.quaternion); d.scale.copy(mesh.scale);
+    mesh.parent.add(d);
+    return mesh;
+  }
   // the console and the plushie get a pivot at their base so they can bob and wiggle in place
-  function pivotAtBase(name){
-    const o = room.getObjectByName(name); if (!o) return null;
+  function pivotAtBase(o){
+    if (!o) return null;
     room.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(o), p = new THREE.Group();
     p.position.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2);
     o.parent.add(p); p.attach(o); p.userData.y = p.position.y;
     return p;
   }
-  const wiggly = [['click_console', true], ['click_plushie', false]].map(([n, float]) => {
-    const pivot = pivotAtBase(n); const c = clickables.find(c => c.obj.name === n);
+  const consoleOnly = splitDock(room.getObjectByName('click_console_props'));
+  const wiggly = [['click_console', true, consoleOnly], ['click_plushie', false]].map(([n, float, part]) => {
+    const pivot = pivotAtBase(part || room.getObjectByName(n)); const c = clickables.find(c => c.obj.name === n);
     return pivot && c ? { pivot, c, float, w: 0 } : null;
   }).filter(Boolean);
 
   // the chair hovers on its little thruster
   const chair = room.getObjectByName('Chair'); if (chair) chair.userData.y = chair.position.y;
+  const chairFlame = chair?.getObjectByName('Chair_Thruster');
+  if (chairFlame) { chairFlame.position.x = -0.008; chairFlame.position.z = -0.085; chairFlame.scale.setScalar(0.8); }   // centre of the round base (exported at the back)
   // plants sway a few degrees from the soil, each at its own pace
   const plants = [];
   room.traverse(o => { if (/^Plant_\d+_Leaves$/.test(o.name)) plants.push({ o, rx: o.rotation.x, rz: o.rotation.z, ph: plants.length * 1.7, sp: 0.7 + (plants.length % 4) * 0.15 }); });
@@ -261,26 +253,10 @@ export async function startRoom(canvas, opts){
   const box = room.getObjectByName('click_box');
   if (box) ['Box_Trophy', 'Box_Gear', 'Box_Wrench'].forEach((n, i) => {
     const o = box.getObjectByName(n); if (!o) return;
-    popOut.push({ o, c: box, ry: o.rotation.y, base: o.position.clone(), dir: worldDir(o, new THREE.Vector3(0, [0.12, 0.09, 0.1][i], 0)), delay: i * 0.08, spin: true });
+    popOut.push({ o, c: box, base: o.position.clone(), dir: worldDir(o, new THREE.Vector3(0, [0.12, 0.09, 0.1][i], 0)), delay: i * 0.08 });
   });
   popOut.forEach(p => p.w = 0);
 
-  // leaves sway a little: a small vertex wobble that grows with height, so the bases stay put
-  const leafTime = { value: 0 };
-  room.traverse(o => {
-    if (!o.isMesh || o.material?.name !== 'Atlas_Leaves') return;
-    o.geometry.computeBoundingBox();
-    const bb = o.geometry.boundingBox, y0 = bb.min.y.toFixed(4), hgt = Math.max(0.05, bb.max.y - bb.min.y).toFixed(4);
-    o.material = o.material.clone();
-    o.material.onBeforeCompile = sh => {
-      sh.uniforms.uLeafT = leafTime;
-      sh.vertexShader = 'uniform float uLeafT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        float lh = clamp((position.y - ${y0}) / ${hgt}, 0.0, 1.0);
-        float ph = dot(position, vec3(9.0, 5.0, 7.0));
-        float sw = sin(uLeafT * 1.7 + ph) * 0.6 + sin(uLeafT * 3.1 + ph * 1.9) * 0.4;
-        transformed.x += sw * 0.012 * lh; transformed.z += cos(uLeafT * 1.3 + ph) * 0.009 * lh; transformed.y += sw * 0.004 * lh;`);
-    };
-  });
 
   // zoom limit: the camera may come right up to the room but never inside it
   room.updateMatrixWorld(true);
@@ -309,7 +285,7 @@ export async function startRoom(canvas, opts){
     const c = focus ? fControls : controls; if (!c.enabled) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const k = 2 * Math.PI / canvas.clientHeight;
-    c._rotateLeft(k * e.deltaX * 0.9); c._rotateUp(k * e.deltaY * 0.9);
+    c._rotateLeft(-k * e.deltaX * 0.9); c._rotateUp(-k * e.deltaY * 0.9);   // content follows the fingers, like a drag
     c.autoRotate = false;
   }, { capture: true, passive: false });
 
@@ -492,15 +468,13 @@ export async function startRoom(canvas, opts){
     if (!calm) {
       room.position.y = Math.sin(t * 0.6) * 0.03;
       animateRoomFX(room, t); animHelpers?.(t, canvas.clientWidth < 760);
-      leafTime.value = t;
       if (chair) chair.position.y = chair.userData.y + 0.03 + 0.025 * Math.sin(t * 1.4);
-      for (const p of plants) { p.o.rotation.z = p.rz + 0.045 * Math.sin(t * p.sp + p.ph); p.o.rotation.x = p.rx + 0.03 * Math.sin(t * p.sp * 0.8 + p.ph * 1.3); }
+      for (const p of plants) p.o.rotation.z = p.rz + 0.05 * Math.sin(t * p.sp + p.ph);
       for (const p of popOut) {
         const on = hovered && hovered.obj === p.c ? 1 : 0;
         p.w += (on - p.w) * Math.min(1, dt * (on ? 7 : 5));
         const w = Math.max(0, Math.min(1, p.w * 1.3 - p.delay * 2)), e = w * w * (3 - 2 * w);
         p.o.position.copy(p.base).addScaledVector(p.dir, e);
-        if (p.spin) p.o.rotation.y = p.ry + e * 0.5 * Math.sin(t * 2.5);
       }
       for (const wg of wiggly) {
         wg.w += ((wg.c === hovered ? 1 : 0) - wg.w) * Math.min(1, dt * 6);
@@ -537,8 +511,6 @@ export async function startRoom(canvas, opts){
       if (glideT < 1) { glideT = Math.min(1, glideT + dt / 0.9); const k = 1 - (1 - glideT) ** 3; glideTo.copy(glideFrom).sub(TARGET).multiplyScalar(1 / 1.35).add(TARGET); camera.position.lerpVectors(glideFrom, glideTo, k); }
       keepOutside();
       controls.update();
-      const op = (t % 6.5) / 1.6;   // outline cue: 1.6 s out of every 6.5 s
-      outline.enabled = op < 1; outline.edgeStrength = op < 1 ? 5 * Math.sin(Math.PI * op) : 0;
       composer.render(dt);
     }
     requestAnimationFrame(frame);
