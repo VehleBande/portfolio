@@ -224,7 +224,7 @@ export async function startRoom(canvas, opts){
     if (!o) return null;
     room.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(o), p = new THREE.Group();
-    p.position.set((b.min.x + b.max.x) / 2, atCentre ? (b.min.y + b.max.y) / 2 : b.min.y, (b.min.z + b.max.z) / 2);
+    p.position.copy(o.parent.worldToLocal(new THREE.Vector3((b.min.x + b.max.x) / 2, atCentre ? (b.min.y + b.max.y) / 2 : b.min.y, (b.min.z + b.max.z) / 2)));   // box is in world space; the pivot lives in the parent's space
     o.parent.add(p); p.attach(o); p.userData.y = p.position.y;
     return p;
   }
