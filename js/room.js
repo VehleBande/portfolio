@@ -521,13 +521,6 @@ export async function startRoom(canvas, opts){
         p.position.y = p.userData.y + (wg.float ? 0.03 + 0.025 * Math.sin(t * 1.6) : 0);   // idle: straight up and down only
         p.quaternion.setFromAxisAngle(wg.axis, w * 0.14 * Math.sin(t * 10));               // hover: a small rock about Blender's X axis
       }
-      // the About hologram scrolls down a little, then gets sucked back up to the top
-      const hm = holo?.material.map;
-      if (hm) {
-        const ph = t % 9, ease = x => x * x * (3 - 2 * x);
-        const s = ph < 2.5 ? 0 : ph < 5.5 ? ease((ph - 2.5) / 3) : ph < 6.6 ? 1 : ph < 7.1 ? 1 - ((ph - 6.6) / 0.5) ** 2 : 0;
-        hm.repeat.y = 0.9; hm.offset.y = 0.1 * s;
-      }
       rocketMixer?.update(dt);
       if (beam) beam.material.opacity = 0.75 + 0.2 * Math.sin(t * 2.3);
     }
