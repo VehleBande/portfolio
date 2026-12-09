@@ -174,7 +174,7 @@ export async function startRoom(canvas, opts){
   // addTubeLight(room);  // removed at Ayush's request (fake light did not look good)
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
-  if (space2) { for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55); litPlanets(room); }
+  if (space2) { for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55); litPlanets(room, scene); }
   scene.add(room);
   let rocketMixer = null;
   loadRocket(scene).then(m => { rocketMixer = m; boostGlow(scene); }).catch(err => console.warn('rocket', err));
@@ -608,74 +608,63 @@ function addStars(scene, tinted){
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 0.8, sizeAttenuation: true })));
 }
-// Space variant: the baked planets are flat discs of colour, so give them a sun side, a soft night side and a glowing rim.
-function litPlanets(room){
-  const sun = new THREE.Vector3(0.55, 0.45, 0.7).normalize();
-  for (const [name, rim] of [['Planet', '#ffb27a'], ['Planet_2_Ice', '#8fe8ff'], ['Planet_Ring', null]]) {
+// Space variant: the baked planets are flat discs of colour. Give them real light (a sun from the upper right,
+// a deep night side), a little surface relief from their own texture, and a glowing atmosphere shell.
+function litPlanets(room, scene){
+  const sunDir = new THREE.Vector3(0.85, 0.35, -0.5).normalize();   // from the side, so the planets show a lit half and a night half
+  const sun = new THREE.DirectionalLight('#fff1e0', 3.6); sun.position.copy(sunDir).multiplyScalar(100);
+  scene.add(sun);
+  const amb = new THREE.AmbientLight('#3a3560', 0.12); scene.add(amb);
+  for (const [name, glow, ring] of [['Planet', '#ffb07a', false], ['Planet_2_Ice', '#9fe9ff', false], ['Planet_Ring', null, true]]) {
     const o = room.getObjectByName(name); if (!o?.material) continue;
-    o.material = o.material.clone();
-    const rc = new THREE.Color(rim || '#000000');
-    o.material.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying vec3 vWP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal); vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWN; varying vec3 vWP;`)
-        .replace('#include <opaque_fragment>', `
-        vec3 N = normalize(vWN), V = normalize(cameraPosition - vWP);
-        float day = dot(N, vec3(${sun.x.toFixed(3)}, ${sun.y.toFixed(3)}, ${sun.z.toFixed(3)}));
-        outgoingLight *= mix(0.2, 1.15, smoothstep(-0.35, 0.6, day));
-        ${rim ? `float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        outgoingLight += vec3(${rc.r.toFixed(3)}, ${rc.g.toFixed(3)}, ${rc.b.toFixed(3)}) * fr * (0.35 + 0.65 * smoothstep(-0.4, 0.5, day)) * 0.9;` : ''}
-        #include <opaque_fragment>`);
-    };
-    o.material.needsUpdate = true;
+    const map = o.material.map;
+    o.material = new THREE.MeshStandardMaterial({ map, roughness: ring ? 1 : 0.85, metalness: 0, bumpMap: ring ? null : map, bumpScale: ring ? 0 : 2.5,
+      transparent: o.material.transparent, side: o.material.side, depthWrite: o.material.depthWrite, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: ring ? 0.25 : 0.04 });
+    if (!glow) continue;
+    o.geometry.computeBoundingSphere();
+    const atm = new THREE.Mesh(new THREE.SphereGeometry(o.geometry.boundingSphere.radius * 1.07, 64, 48), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+      uniforms: { c: { value: new THREE.Color(glow) }, sun: { value: sunDir } },
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 c; uniform vec3 sun; varying vec3 vN; varying vec3 vP; void main(){ vec3 V = normalize(cameraPosition - vP); float rim = pow(1.0 - abs(dot(normalize(vN), V)), 2.2); float lit = 0.25 + 0.75 * smoothstep(-0.3, 0.6, dot(-normalize(vN), -sun)); gl_FragColor = vec4(c * rim * lit * 1.1, 1.0); }'
+    }));
+    atm.position.copy(o.geometry.boundingSphere.center); o.add(atm);
   }
 }
-// Space variant: a loose belt of tumbling rocks and specks of dust around the room.
-// Rocks keep out of the space between the camera and the room, so they never block the view.
+// Space variant: a handful of detailed asteroids drifting in the empty sky above and below the room
+// (never between the camera and the room), each slowly tumbling.
 function addDebris(scene){
   let sd = 7; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  const rockGeo = k => {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.7 + 0.45 * Math.abs(Math.sin(v.x * 3.1 * k + v.y * 2.3 + v.z * 1.7 * k))); p.setXYZ(i, v.x, v.y * (0.75 + 0.2 * k), v.z); }
-    g.computeVertexNormals(); return g;
-  };
-  const mat = new THREE.MeshStandardMaterial({ color: '#8a7a8f', roughness: 0.95, metalness: 0, flatShading: true });
-  const sun = new THREE.DirectionalLight('#ffe2c8', 2.2); sun.position.set(0.55, 0.45, 0.7).multiplyScalar(50); scene.add(sun);
-  scene.add(new THREE.HemisphereLight('#7c6cff', '#103a44', 0.6));
-  const camDir = new THREE.Vector3(1, 0.8, 1).normalize(), rocks = [], dummy = new THREE.Object3D();
-  const meshes = [0.6, 1.0, 1.4].map(k => { const m = new THREE.InstancedMesh(rockGeo(k), mat, 22); scene.add(m); return m; });
-  meshes.forEach((m, mi) => {
-    for (let i = 0; i < m.count; i++) {
-      let pos;
-      do {
-        const a = r() * Math.PI * 2, d = 16 + r() * 34, y = (r() - 0.5) * 10 + Math.sin(a * 2) * 4;
-        pos = new THREE.Vector3(Math.cos(a) * d, y - 2, Math.sin(a) * d);
-      } while (pos.clone().normalize().dot(camDir) > 0.15 && pos.length() < 34);
-      rocks.push({ m, i, pos, s: (0.15 + r() * r() * 0.9) * (d => d)(1), rot: new THREE.Euler(r() * 6, r() * 6, r() * 6), spin: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.4), orbit: 0.004 + r() * 0.006 });
+  const h3 = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const noise = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+    const u = t => t * t * (3 - 2 * t), L = (a, b, t) => a + (b - a) * t; const X = u(fx), Y = u(fy), Z = u(fz);
+    return L(L(L(h3(ix,iy,iz), h3(ix+1,iy,iz), X), L(h3(ix,iy+1,iz), h3(ix+1,iy+1,iz), X), Y), L(L(h3(ix,iy,iz+1), h3(ix+1,iy,iz+1), X), L(h3(ix,iy+1,iz+1), h3(ix+1,iy+1,iz+1), X), Y), Z); };
+  const rock = seed => {
+    const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = new THREE.Vector3(), cols = [];
+    const st = new THREE.Vector3(0.8 + r() * 0.5, 0.65 + r() * 0.3, 0.85 + r() * 0.4), base = new THREE.Color().setHSL(0.05 + r() * 0.06, 0.1 + r() * 0.08, 0.16 + r() * 0.06);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      let n = 0, a = 1, f = 1.3; for (let k = 0; k < 5; k++) { n += a * (noise(v.x * f + seed, v.y * f + seed * 2, v.z * f) - 0.5); a *= 0.5; f *= 2.1; }
+      // craters: a few soft dents
+      let crater = 0; for (let k = 0; k < 4; k++) { const cx = Math.sin(seed * 3 + k * 7.1), cy = Math.cos(seed * 5 + k * 3.3), cz = Math.sin(seed + k * 11.7); const d = v.distanceTo(new THREE.Vector3(cx, cy, cz).normalize()); crater -= Math.max(0, 0.32 - d) * 0.55; }
+      const k = 1 + n * 0.55 + crater; v.multiply(st).multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z);
+      const c = base.clone().offsetHSL(0, 0, n * 0.12 + crater * 0.6); cols.push(c.r, c.g, c.b);
     }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); return g;
+  };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  const key = new THREE.DirectionalLight('#ffe9d6', 2.4); key.position.set(42, 18, -25); scene.add(key);
+  const fill = new THREE.HemisphereLight('#8c7cff', '#1d4a52', 0.35); scene.add(fill);
+  // [x, y, z, size]: above the room, below it, and a couple far off to the sides
+  const spots = [[-4, 9, -6, 0.9], [5, 11, -9, 0.55], [-9, 7.5, 2, 0.4], [2, 13, 3, 0.3],
+                 [-15, -10, 3, 1.0], [7, -14, -11, 0.6], [-6, -15, 4, 0.45], [12, -10, -3, 0.35],
+                 [-24, 3, -18, 1.6], [20, -2, -26, 1.3], [-30, -6, 6, 1.1]];
+  const rocks = spots.map(([x, y, z, sz], i) => {
+    const m = new THREE.Mesh(rock(i * 1.37 + 0.5), mat);
+    m.position.set(x, y, z); m.scale.setScalar(sz); m.rotation.set(r() * 6, r() * 6, r() * 6); scene.add(m);
+    return { m, y, spin: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.25), ph: r() * 6 };
   });
-  // dust: tiny warm and cool specks drifting close to the belt
-  const dp = [], dc = [], c = new THREE.Color();
-  for (let i = 0; i < 700; i++) {
-    const a = r() * Math.PI * 2, d = 12 + r() * 45;
-    dp.push(Math.cos(a) * d, (r() - 0.5) * 14 - 2, Math.sin(a) * d);
-    c.set(r() < 0.5 ? '#ffcfa8' : '#a8e8ff').multiplyScalar(0.35 + r() * 0.4); dc.push(c.r, c.g, c.b);
-  }
-  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
-  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ vertexColors: true, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false }));
-  scene.add(dust);
-  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  return (t, dt) => {
-    for (const k of rocks) {
-      q.setFromAxisAngle(up, t * k.orbit);
-      dummy.position.copy(k.pos).applyQuaternion(q);
-      dummy.rotation.set(k.rot.x + t * k.spin.x, k.rot.y + t * k.spin.y, k.rot.z + t * k.spin.z);
-      dummy.scale.setScalar(k.s); dummy.updateMatrix(); k.m.setMatrixAt(k.i, dummy.matrix);
-    }
-    meshes.forEach(m => m.instanceMatrix.needsUpdate = true);
-    dust.rotation.y = t * 0.006;
-  };
+  return (t, dt) => { for (const k of rocks) { k.m.rotation.x += k.spin.x * dt; k.m.rotation.y += k.spin.y * dt; k.m.rotation.z += k.spin.z * dt; k.m.position.y = k.y + Math.sin(t * 0.3 + k.ph) * 0.25; } };
 }
 // A faint nebula: soft clouds of violet, teal and a little warm orange (the site's colours) on a sphere far behind everything.
 // Kept dim so it never blooms and never competes with the room.
@@ -697,8 +686,8 @@ function addNebula(scene){
         float c2 = smoothstep(0.5, 0.92, fbm(d * 3.1 - 7.0));
         float c3 = smoothstep(0.55, 0.95, fbm(d * 4.0 + 11.0));
         vec3 col = vec3(0.0042, 0.0035, 0.0137);   // the site's night blue (linear)                                                  // the site's night blue
-        col += vec3(0.090, 0.022, 0.200) * c1 * (0.3 + 0.7 * band) * 0.55;                      // violet
-        col += vec3(0.006, 0.110, 0.130) * c2 * (0.2 + 0.8 * band) * 0.5;                      // teal
+        col += vec3(0.090, 0.022, 0.200) * c1 * (0.55 + 0.45 * band) * 0.55;                      // violet
+        col += vec3(0.006, 0.110, 0.130) * c2 * (0.45 + 0.55 * band) * 0.5;                      // teal
         col += vec3(0.250, 0.050, 0.015) * c3 * band * 0.35;                                      // warm dust
         col += vec3(0.020, 0.012, 0.060) * band * 0.4;
         gl_FragColor = vec4(col, 1.0);
