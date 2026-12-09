@@ -19,7 +19,7 @@ export const TARGETS = {
   click_collage:   ['work:featured', 'My 3D work'],
   click_plushie:   ['commercial',    'My commercial model'],
   click_phone:     ['contact',       'Contact me'],
-  click_clipboard: ['contact',       'My CV'],
+  click_clipboard: ['cv',            'My CV'],
   click_bookshelf: ['inspires',      'What inspires me'],
   click_window:    ['learning',      'Now learning'],
   click_box:       ['work:start',    'Where it started']

@@ -83,6 +83,8 @@ function renderSite(){
   if (SITE.cv) links.unshift({label: 'Download my CV', url: SITE.cv});
   $('#linkList').innerHTML = links.map(l => `<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
   $('#year').textContent = new Date().getFullYear();
+  $('#cvImg').src = SITE.room?.cv || 'assets/swap/cv.png';
+  $('#cvLinks').innerHTML = SITE.cv ? `<a class="btn" href="${esc(SITE.cv)}" target="_blank" rel="noopener">Download my CV (PDF)</a>` : '<p class="sub">A downloadable PDF is coming soon.</p>';
 }
 
 // ---------- project modal ----------
@@ -139,7 +141,7 @@ async function showRoom(){
   $('#page').hidden = true; $('#room').hidden = false; closeIntro();
   if (roomApi) { roomApi.resume(); return; }
   try {
-    const mod = await import('./room.js?v=20261209b');
+    const mod = await import('./room.js?v=20261209c');
     roomApi = await mod.startRoom($('#roomCanvas'), {
       onOpen: openSection,
       onHover: (label, x, y) => {
@@ -166,7 +168,7 @@ function openSection(target){
   if (filter) { workFilter = filter; renderWork(); }
   const sec = document.getElementById(id); if (!sec) return;
   const body = $('#drawerBody'); body.innerHTML = '';
-  const copy = sec.cloneNode(true); copy.removeAttribute('id');
+  const copy = sec.cloneNode(true); copy.removeAttribute('id'); copy.hidden = false;
   copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
   copy.querySelectorAll('.holo').forEach(h => h.classList.add('play'));
   copy.querySelectorAll('video').forEach(v => { v.muted = true; v.play?.().catch(()=>{}); });

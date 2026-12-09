@@ -192,3 +192,6 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offse
 .drawer .holo-body{grid-template-columns:1fr}
 .drawer .comm-media{float:none;width:100%;margin:0 0 18px}
 .drawer .comm h2{font-size:clamp(26px,3vw,34px)}
+
+/* CV, opened from the clipboard in the room */
+.cv-img{display:block;width:100%;max-width:560px;border-radius:10px;margin:6px 0 16px;background:#fff}
