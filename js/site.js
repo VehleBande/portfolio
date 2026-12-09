@@ -89,7 +89,7 @@ function renderSite(){
     ? `<object class="cv-pdf" data="${esc(SITE.cv)}#view=FitH" type="application/pdf"><img class="cv-img" src="${esc(SITE.room?.cv || 'assets/swap/cv.png')}" alt="CV"></object>`
     : `<img class="cv-img" src="${esc(SITE.cv)}" alt="CV">`;
   else cvBox.innerHTML = `<img class="cv-img" src="${esc(SITE.room?.cv || 'assets/swap/cv.png')}" alt="CV">`;
-  $('#cvLinks').innerHTML = SITE.cv ? `<a class="btn" href="${esc(SITE.cv)}" target="_blank" rel="noopener">Open my CV</a>` : '';
+  $('#cvLinks').innerHTML = SITE.cv ? `<a class="btn" href="${esc(SITE.cv)}" target="_blank" rel="noopener" download="CV.pdf">Download my CV</a>` : '';
 }
 
 // ---------- project modal ----------
@@ -146,7 +146,7 @@ async function showRoom(){
   $('#page').hidden = true; $('#room').hidden = false; closeIntro();
   if (roomApi) { roomApi.resume(); return; }
   try {
-    const mod = await import('./room.js?v=20261209g');
+    const mod = await import('./room.js?v=20261209h');
     roomApi = await mod.startRoom($('#roomCanvas'), {
       onOpen: openSection,
       onHover: (label, x, y) => {
