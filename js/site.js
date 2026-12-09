@@ -139,7 +139,7 @@ async function showRoom(){
   $('#page').hidden = true; $('#room').hidden = false; closeIntro();
   if (roomApi) { roomApi.resume(); return; }
   try {
-    const mod = await import('./room.js?v=20261208c');
+    const mod = await import('./room.js?v=20261209a');
     roomApi = await mod.startRoom($('#roomCanvas'), {
       onOpen: openSection,
       onHover: (label, x, y) => {

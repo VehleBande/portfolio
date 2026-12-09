@@ -404,10 +404,27 @@ export async function startRoom(canvas, opts){
   function loadStudioObject(name){
     if (!objCache.has(name)) objCache.set(name, (async () => {
       objLoader ||= new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href).setDecoderConfig({ type: dracoType }));
-      try { return (await objLoader.loadAsync(ROOT + 'assets/objects/' + name + '.glb')).scene; }
-      catch { try { return (await loadEmbeddedGltf(objLoader, ROOT + 'assets/objects/' + name + '.gltf.json')).scene; } catch (e) { console.warn('studio object', name, e); return null; } }
+      let scene;
+      try { scene = (await objLoader.loadAsync(ROOT + 'assets/objects/' + name + '.glb')).scene; }
+      catch { try { scene = (await loadEmbeddedGltf(objLoader, ROOT + 'assets/objects/' + name + '.gltf.json')).scene; } catch (e) { console.warn('studio object', name, e); return null; } }
+      trueColours(scene);
+      return scene;
     })());
     return objCache.get(name);
+  }
+  // The plushie's fabric (sheen + a strong knit bump) under the cyan rim light washed its texture out to a pale, greyish red.
+  // Show its own painted texture instead: no sheen, a fainter knit, and some of the texture glowing so its colours read true from every side.
+  function trueColours(scene){
+    scene.traverse(m => {
+      const mat = m.material;
+      if (!m.isMesh || mat?.name !== 'plushie_pbr' || !mat.map) return;
+      mat.sheen = 0;
+      mat.normalScale?.setScalar(0.12);
+      mat.roughness = 0.9;
+      mat.envMapIntensity = 0.3;
+      mat.emissive.set('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.45;
+      mat.needsUpdate = true;
+    });
   }
   // the studio copy shows the same pictures (and collage crops) as the room
   function syncScreens(copy){
