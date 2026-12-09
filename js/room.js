@@ -134,6 +134,7 @@ export async function startRoom(canvas, opts){
   const space2 = opts.space === 2 || new URLSearchParams(location.search).get('space') === '2';
   addStars(scene, space2);
   if (space2) addNebula(scene);
+  const debris = space2 ? addDebris(scene) : null;
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -173,7 +174,7 @@ export async function startRoom(canvas, opts){
   // addTubeLight(room);  // removed at Ayush's request (fake light did not look good)
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
-  if (space2) for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55);
+  if (space2) { for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55); litPlanets(room); }
   scene.add(room);
   let rocketMixer = null;
   loadRocket(scene).then(m => { rocketMixer = m; boostGlow(scene); }).catch(err => console.warn('rocket', err));
@@ -540,6 +541,7 @@ export async function startRoom(canvas, opts){
         p.quaternion.setFromAxisAngle(wg.axis, w * 0.14 * Math.sin(t * 10));               // hover: a small rock about Blender's X axis
       }
       rocketMixer?.update(dt);
+      debris?.(t, dt);
       if (beam) beam.material.opacity = 0.75 + 0.2 * Math.sin(t * 2.3);
     }
     // a soft pulse says "click me"; hovering lights it up; the hologram flickers
@@ -605,6 +607,75 @@ function addStars(scene, tinted){
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 0.8, sizeAttenuation: true })));
+}
+// Space variant: the baked planets are flat discs of colour, so give them a sun side, a soft night side and a glowing rim.
+function litPlanets(room){
+  const sun = new THREE.Vector3(0.55, 0.45, 0.7).normalize();
+  for (const [name, rim] of [['Planet', '#ffb27a'], ['Planet_2_Ice', '#8fe8ff'], ['Planet_Ring', null]]) {
+    const o = room.getObjectByName(name); if (!o?.material) continue;
+    o.material = o.material.clone();
+    const rc = new THREE.Color(rim || '#000000');
+    o.material.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying vec3 vWP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal); vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vWN; varying vec3 vWP;`)
+        .replace('#include <opaque_fragment>', `
+        vec3 N = normalize(vWN), V = normalize(cameraPosition - vWP);
+        float day = dot(N, vec3(${sun.x.toFixed(3)}, ${sun.y.toFixed(3)}, ${sun.z.toFixed(3)}));
+        outgoingLight *= mix(0.2, 1.15, smoothstep(-0.35, 0.6, day));
+        ${rim ? `float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        outgoingLight += vec3(${rc.r.toFixed(3)}, ${rc.g.toFixed(3)}, ${rc.b.toFixed(3)}) * fr * (0.35 + 0.65 * smoothstep(-0.4, 0.5, day)) * 0.9;` : ''}
+        #include <opaque_fragment>`);
+    };
+    o.material.needsUpdate = true;
+  }
+}
+// Space variant: a loose belt of tumbling rocks and specks of dust around the room.
+// Rocks keep out of the space between the camera and the room, so they never block the view.
+function addDebris(scene){
+  let sd = 7; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const rockGeo = k => {
+    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.7 + 0.45 * Math.abs(Math.sin(v.x * 3.1 * k + v.y * 2.3 + v.z * 1.7 * k))); p.setXYZ(i, v.x, v.y * (0.75 + 0.2 * k), v.z); }
+    g.computeVertexNormals(); return g;
+  };
+  const mat = new THREE.MeshStandardMaterial({ color: '#8a7a8f', roughness: 0.95, metalness: 0, flatShading: true });
+  const sun = new THREE.DirectionalLight('#ffe2c8', 2.2); sun.position.set(0.55, 0.45, 0.7).multiplyScalar(50); scene.add(sun);
+  scene.add(new THREE.HemisphereLight('#7c6cff', '#103a44', 0.6));
+  const camDir = new THREE.Vector3(1, 0.8, 1).normalize(), rocks = [], dummy = new THREE.Object3D();
+  const meshes = [0.6, 1.0, 1.4].map(k => { const m = new THREE.InstancedMesh(rockGeo(k), mat, 22); scene.add(m); return m; });
+  meshes.forEach((m, mi) => {
+    for (let i = 0; i < m.count; i++) {
+      let pos;
+      do {
+        const a = r() * Math.PI * 2, d = 16 + r() * 34, y = (r() - 0.5) * 10 + Math.sin(a * 2) * 4;
+        pos = new THREE.Vector3(Math.cos(a) * d, y - 2, Math.sin(a) * d);
+      } while (pos.clone().normalize().dot(camDir) > 0.15 && pos.length() < 34);
+      rocks.push({ m, i, pos, s: (0.15 + r() * r() * 0.9) * (d => d)(1), rot: new THREE.Euler(r() * 6, r() * 6, r() * 6), spin: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.4), orbit: 0.004 + r() * 0.006 });
+    }
+  });
+  // dust: tiny warm and cool specks drifting close to the belt
+  const dp = [], dc = [], c = new THREE.Color();
+  for (let i = 0; i < 700; i++) {
+    const a = r() * Math.PI * 2, d = 12 + r() * 45;
+    dp.push(Math.cos(a) * d, (r() - 0.5) * 14 - 2, Math.sin(a) * d);
+    c.set(r() < 0.5 ? '#ffcfa8' : '#a8e8ff').multiplyScalar(0.35 + r() * 0.4); dc.push(c.r, c.g, c.b);
+  }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ vertexColors: true, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false }));
+  scene.add(dust);
+  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  return (t, dt) => {
+    for (const k of rocks) {
+      q.setFromAxisAngle(up, t * k.orbit);
+      dummy.position.copy(k.pos).applyQuaternion(q);
+      dummy.rotation.set(k.rot.x + t * k.spin.x, k.rot.y + t * k.spin.y, k.rot.z + t * k.spin.z);
+      dummy.scale.setScalar(k.s); dummy.updateMatrix(); k.m.setMatrixAt(k.i, dummy.matrix);
+    }
+    meshes.forEach(m => m.instanceMatrix.needsUpdate = true);
+    dust.rotation.y = t * 0.006;
+  };
 }
 // A faint nebula: soft clouds of violet, teal and a little warm orange (the site's colours) on a sphere far behind everything.
 // Kept dim so it never blooms and never competes with the room.
