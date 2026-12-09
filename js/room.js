@@ -660,7 +660,8 @@ function addDebris(scene){
   const spots = [[-4, 9, -6, 0.9], [5, 11, -9, 0.55], [-9, 7.5, 2, 0.4], [2, 13, 3, 0.3],
                  [-15, -10, 3, 1.0], [7, -14, -11, 0.6], [-6, -15, 4, 0.45], [12, -10, -3, 0.35],
                  [-10, 1, 7, 0.55], [-24, 3, -18, 1.6],   // the first sits in the empty space left of the room, well clear of it
-                  [20, -2, -26, 1.3], [-30, -22, 6, 1.1]];
+                  [20, -2, -26, 1.3], [-30, -22, 6, 1.1],
+                 [4.8, 5.1, -7.5, 0.45], [7.5, -3.7, -6.3, 0.5], [-4.7, -5.7, 9.5, 0.5]];   // the last three fill the gaps Ayush marked in the front and right side views
   const rocks = spots.map(([x, y, z, sz], i) => {
     const m = new THREE.Mesh(rock(i * 1.37 + 0.5), mat);
     m.position.set(x, y, z); m.scale.setScalar(sz); m.rotation.set(r() * 6, r() * 6, r() * 6); scene.add(m);
