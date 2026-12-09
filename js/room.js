@@ -130,12 +130,10 @@ export async function startRoom(canvas, opts){
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0d0b1f');
-  // Space look (default since Dec 9): a smaller moon, faint nebula, tinted stars, a lit gas giant and a few asteroids.
-  // ?space=1 shows the original plain space.
-  const space2 = opts.space !== 1 && new URLSearchParams(location.search).get('space') !== '1';
-  addStars(scene, space2);
-  if (space2) addNebula(scene);
-  const debris = space2 ? addDebris(scene) : null;
+  // Space look: a smaller moon, faint nebula, tinted stars, a lit gas giant, asteroids and drifting dust.
+  addStars(scene, true);
+  addNebula(scene);
+  const debris = addDebris(scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -175,7 +173,8 @@ export async function startRoom(canvas, opts){
   // addTubeLight(room);  // removed at Ayush's request (fake light did not look good)
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
-  if (space2) { for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55); litPlanets(room, scene); }
+  for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55);
+  litPlanets(room, scene);
   scene.add(room);
   let rocketMixer = null;
   loadRocket(scene).then(m => { rocketMixer = m; boostGlow(scene); }).catch(err => console.warn('rocket', err));
@@ -676,6 +675,8 @@ function addDebris(scene){
   }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
   const dust = new THREE.Points(dg, new THREE.PointsMaterial({ vertexColors: true, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false }));
+  // a speck that drifts right past the camera must not blow up into a big square: cap its on-screen size
+  dust.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n  gl_PointSize = min(gl_PointSize, 3.0);'); };
   scene.add(dust);
   return (t, dt) => { dust.rotation.y = t * 0.008; dust.rotation.x = Math.sin(t * 0.05) * 0.03; for (const k of rocks) { k.m.rotation.x += k.spin.x * dt; k.m.rotation.y += k.spin.y * dt; k.m.rotation.z += k.spin.z * dt; k.m.position.y = k.y + Math.sin(t * 0.3 + k.ph) * 0.25; } };
 }
