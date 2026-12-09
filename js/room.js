@@ -418,11 +418,8 @@ export async function startRoom(canvas, opts){
     scene.traverse(m => {
       const mat = m.material;
       if (!m.isMesh || mat?.name !== 'plushie_pbr' || !mat.map) return;
-      mat.sheen = 0;
-      mat.normalScale?.setScalar(0.12);
-      mat.roughness = 0.9;
-      mat.envMapIntensity = 0.3;
-      mat.emissive.set('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.45;
+      // With Blender's AgX view transform (see the focus render) the fabric reads as it does in Blender; only the knit is softened a little.
+      mat.normalScale?.setScalar(0.25);
       mat.needsUpdate = true;
     });
   }
@@ -553,7 +550,10 @@ export async function startRoom(canvas, opts){
       fControls.update();
       const [w, h] = sizeFocus();
       renderer.setScissorTest(true); renderer.setScissor(0, 0, w, h); renderer.setViewport(0, 0, w, h);
+      const tm = renderer.toneMapping, te = renderer.toneMappingExposure;
+      renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.3;   // Blender's own view transform, so objects look as they do in Blender
       renderer.render(fScene, fCam);
+      renderer.toneMapping = tm; renderer.toneMappingExposure = te;
       renderer.setScissorTest(false);
     } else {
       if (glideT < 1) { glideT = Math.min(1, glideT + dt / 0.9); const k = 1 - (1 - glideT) ** 3; glideTo.copy(glideFrom).sub(TARGET).multiplyScalar(1 / 1.35).add(TARGET); camera.position.lerpVectors(glideFrom, glideTo, k); }
