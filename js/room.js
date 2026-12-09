@@ -130,7 +130,10 @@ export async function startRoom(canvas, opts){
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0d0b1f');
-  addStars(scene);
+  // Space variant (preview with ?space=2): a smaller moon, faint nebula colour and tinted stars
+  const space2 = opts.space === 2 || new URLSearchParams(location.search).get('space') === '2';
+  addStars(scene, space2);
+  if (space2) addNebula(scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -170,6 +173,7 @@ export async function startRoom(canvas, opts){
   // addTubeLight(room);  // removed at Ayush's request (fake light did not look good)
   // the collage pictures sit exactly on the wall surface; lift them off it so the wall can't hide them
   for (let i = 1; i <= 5; i++) { const m = room.getObjectByName('Collage_Img_' + i); if (m) m.position.x += 0.012; }
+  if (space2) for (const n of ['Planet_2_Ice', 'Planet_2_Atmosphere']) room.getObjectByName(n)?.scale.multiplyScalar(0.55);
   scene.add(room);
   let rocketMixer = null;
   loadRocket(scene).then(m => { rocketMixer = m; boostGlow(scene); }).catch(err => console.warn('rocket', err));
@@ -588,13 +592,48 @@ export async function startRoom(canvas, opts){
   };
 }
 
-function addStars(scene){
+function addStars(scene, tinted){
   let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const pts = [];
-  for (let i = 0; i < 1800; i++) {
+  const pts = [], cols = [];
+  const tints = ['#ffffff', '#ffffff', '#ffffff', '#cfe0ff', '#ffe2c4', '#d6fff8', '#ffd0e8'].map(c => new THREE.Color(c));
+  for (let i = 0; i < (tinted ? 2600 : 1800); i++) {
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), d = 150 + r() * 150;
     pts.push(d * Math.sin(ph) * Math.cos(th), d * Math.cos(ph), d * Math.sin(ph) * Math.sin(th));
+    const c = tinted ? tints[Math.floor(r() * tints.length)].clone().multiplyScalar(0.55 + r() * 0.45) : tints[0];
+    cols.push(c.r, c.g, c.b);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.8, sizeAttenuation: true })));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 0.8, sizeAttenuation: true })));
+}
+// A faint nebula: soft clouds of violet, teal and a little warm orange (the site's colours) on a sphere far behind everything.
+// Kept dim so it never blooms and never competes with the room.
+function addNebula(scene){
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, toneMapped: false,
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec3 vDir;
+      float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float n(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+      void main(){
+        vec3 d = normalize(vDir);
+        float band = exp(-pow(dot(d, normalize(vec3(0.35, 1.0, -0.25))) * 2.6, 2.0));      // a tilted milky band across the sky
+        float c1 = smoothstep(0.48, 0.9, fbm(d * 2.2 + 3.0));
+        float c2 = smoothstep(0.5, 0.92, fbm(d * 3.1 - 7.0));
+        float c3 = smoothstep(0.55, 0.95, fbm(d * 4.0 + 11.0));
+        vec3 col = vec3(0.0042, 0.0035, 0.0137);   // the site's night blue (linear)                                                  // the site's night blue
+        col += vec3(0.090, 0.022, 0.200) * c1 * (0.3 + 0.7 * band) * 0.55;                      // violet
+        col += vec3(0.006, 0.110, 0.130) * c2 * (0.2 + 0.8 * band) * 0.5;                      // teal
+        col += vec3(0.250, 0.050, 0.015) * c3 * band * 0.35;                                      // warm dust
+        col += vec3(0.020, 0.012, 0.060) * band * 0.4;
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(360, 48, 32), m);
+  sky.renderOrder = -1; scene.add(sky);
 }
