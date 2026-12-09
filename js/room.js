@@ -615,7 +615,7 @@ function litPlanets(room, scene){
   const sun = new THREE.DirectionalLight('#fff1e0', 3.6); sun.position.copy(sunDir).multiplyScalar(100);
   scene.add(sun);
   const amb = new THREE.AmbientLight('#3a3560', 0.12); scene.add(amb);
-  for (const [name, glow, ring] of [['Planet', '#ffb07a', false], ['Planet_2_Ice', '#9fe9ff', false], ['Planet_Ring', null, true]]) {
+  for (const [name, glow, ring] of [['Planet', '#ffb07a', false], ['Planet_Ring', null, true]]) {   // the icy moon keeps its original look
     const o = room.getObjectByName(name); if (!o?.material) continue;
     const map = o.material.map;
     o.material = new THREE.MeshStandardMaterial({ map, roughness: ring ? 1 : 0.85, metalness: 0, bumpMap: ring ? null : map, bumpScale: ring ? 0 : 2.5,
@@ -658,7 +658,8 @@ function addDebris(scene){
   // [x, y, z, size]: above the room, below it, and a couple far off to the sides
   const spots = [[-4, 9, -6, 0.9], [5, 11, -9, 0.55], [-9, 7.5, 2, 0.4], [2, 13, 3, 0.3],
                  [-15, -10, 3, 1.0], [7, -14, -11, 0.6], [-6, -15, 4, 0.45], [12, -10, -3, 0.35],
-                 [-24, 3, -18, 1.6], [20, -2, -26, 1.3], [-30, -6, 6, 1.1]];
+                 [-4.5, 3, 3, 0.5], [-24, 3, -18, 1.6],   // the first sits in the empty space left of the room
+                  [20, -2, -26, 1.3], [-30, -6, 6, 1.1]];
   const rocks = spots.map(([x, y, z, sz], i) => {
     const m = new THREE.Mesh(rock(i * 1.37 + 0.5), mat);
     m.position.set(x, y, z); m.scale.setScalar(sz); m.rotation.set(r() * 6, r() * 6, r() * 6); scene.add(m);
