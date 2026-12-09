@@ -667,7 +667,17 @@ function addDebris(scene){
     m.position.set(x, y, z); m.scale.setScalar(sz); m.rotation.set(r() * 6, r() * 6, r() * 6); scene.add(m);
     return { m, y, spin: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.25), ph: r() * 6 };
   });
-  return (t, dt) => { for (const k of rocks) { k.m.rotation.x += k.spin.x * dt; k.m.rotation.y += k.spin.y * dt; k.m.rotation.z += k.spin.z * dt; k.m.position.y = k.y + Math.sin(t * 0.3 + k.ph) * 0.25; } };
+  // dust: tiny warm and cool specks drifting slowly around the room (spread all round, not in a strip)
+  const dp = [], dc = [], col = new THREE.Color(), dv = new THREE.Vector3();
+  for (let i = 0; i < 900; i++) {
+    dv.set(r() * 2 - 1, (r() * 2 - 1) * 0.8, r() * 2 - 1); if (dv.lengthSq() > 1 || dv.lengthSq() < 0.01) { i--; continue; }
+    dv.normalize().multiplyScalar(11 + r() * 44); dp.push(dv.x, dv.y, dv.z);
+    col.set(r() < 0.5 ? '#ffcfa8' : '#a8e8ff').multiplyScalar(0.35 + r() * 0.4); dc.push(col.r, col.g, col.b);
+  }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ vertexColors: true, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false }));
+  scene.add(dust);
+  return (t, dt) => { dust.rotation.y = t * 0.008; dust.rotation.x = Math.sin(t * 0.05) * 0.03; for (const k of rocks) { k.m.rotation.x += k.spin.x * dt; k.m.rotation.y += k.spin.y * dt; k.m.rotation.z += k.spin.z * dt; k.m.position.y = k.y + Math.sin(t * 0.3 + k.ph) * 0.25; } };
 }
 // A faint nebula: soft clouds of violet, teal and a little warm orange (the site's colours) on a sphere far behind everything.
 // Kept dim so it never blooms and never competes with the room.
