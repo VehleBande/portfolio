@@ -497,7 +497,7 @@ function renderAbout(){
       <div class="field"><span>Films and shows</span><div class="chips" id="inFilms"></div></div></div>
     <div class="box"><h3>Contact and CV</h3>
       <label class="field"><span>Email</span><input type="email" data-a="email" value="${esc(s.email)}"></label>
-      <div class="field"><span>CV (PDF people can download)</span><div class="filebox">${s.cv ? `<code>${esc(s.cv)}</code><button class="mini" id="noCv">Remove</button>` : '<span class="note" style="margin:0">No CV yet</span>'}<label class="pill" style="cursor:pointer">${s.cv ? 'Replace' : 'Upload PDF'}<input type="file" accept="application/pdf" hidden id="cvFile"></label></div>
+      <div class="field"><span>CV (PDF shown in the My CV panel)</span><div class="filebox">${s.cv ? `<code>${esc(s.cv)}</code><button class="mini" id="noCv">Remove</button>` : '<span class="note" style="margin:0">No CV yet</span>'}<label class="pill" style="cursor:pointer">${s.cv ? 'Replace' : 'Upload PDF'}<input type="file" accept="application/pdf" hidden id="cvFile"></label></div>
         <small>Your real name lives only in the CV. The picture of the CV on the desk is in the Room tab.</small></div>
       <div class="field"><span>Links</span><div class="rows" id="links"></div><button class="addrow" id="addLink">+ Add a link</button></div></div>`;
   const ed = $('#aboutEditor');

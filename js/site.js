@@ -83,8 +83,13 @@ function renderSite(){
   if (SITE.cv) links.unshift({label: 'Download my CV', url: SITE.cv});
   $('#linkList').innerHTML = links.map(l => `<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
   $('#year').textContent = new Date().getFullYear();
-  $('#cvImg').src = SITE.room?.cv || 'assets/swap/cv.png';
-  $('#cvLinks').innerHTML = SITE.cv ? `<a class="btn" href="${esc(SITE.cv)}" target="_blank" rel="noopener">Download my CV (PDF)</a>` : '<p class="sub">A downloadable PDF is coming soon.</p>';
+  // My CV panel: the real CV once it is uploaded in Studio (PDF shown inline), otherwise the room's CV picture
+  const cvBox = $('#cvView');
+  if (SITE.cv) cvBox.innerHTML = /\.pdf($|\?)/i.test(SITE.cv)
+    ? `<object class="cv-pdf" data="${esc(SITE.cv)}#view=FitH" type="application/pdf"><img class="cv-img" src="${esc(SITE.room?.cv || 'assets/swap/cv.png')}" alt="CV"></object>`
+    : `<img class="cv-img" src="${esc(SITE.cv)}" alt="CV">`;
+  else cvBox.innerHTML = `<img class="cv-img" src="${esc(SITE.room?.cv || 'assets/swap/cv.png')}" alt="CV">`;
+  $('#cvLinks').innerHTML = SITE.cv ? `<a class="btn" href="${esc(SITE.cv)}" target="_blank" rel="noopener">Open my CV</a>` : '';
 }
 
 // ---------- project modal ----------
@@ -141,7 +146,7 @@ async function showRoom(){
   $('#page').hidden = true; $('#room').hidden = false; closeIntro();
   if (roomApi) { roomApi.resume(); return; }
   try {
-    const mod = await import('./room.js?v=20261209f');
+    const mod = await import('./room.js?v=20261209g');
     roomApi = await mod.startRoom($('#roomCanvas'), {
       onOpen: openSection,
       onHover: (label, x, y) => {

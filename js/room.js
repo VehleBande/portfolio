@@ -130,8 +130,9 @@ export async function startRoom(canvas, opts){
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0d0b1f');
-  // Space variant (preview with ?space=2): a smaller moon, faint nebula colour and tinted stars
-  const space2 = opts.space === 2 || new URLSearchParams(location.search).get('space') === '2';
+  // Space look (default since Dec 9): a smaller moon, faint nebula, tinted stars, a lit gas giant and a few asteroids.
+  // ?space=1 shows the original plain space.
+  const space2 = opts.space !== 1 && new URLSearchParams(location.search).get('space') !== '1';
   addStars(scene, space2);
   if (space2) addNebula(scene);
   const debris = space2 ? addDebris(scene) : null;
@@ -658,8 +659,8 @@ function addDebris(scene){
   // [x, y, z, size]: above the room, below it, and a couple far off to the sides
   const spots = [[-4, 9, -6, 0.9], [5, 11, -9, 0.55], [-9, 7.5, 2, 0.4], [2, 13, 3, 0.3],
                  [-15, -10, 3, 1.0], [7, -14, -11, 0.6], [-6, -15, 4, 0.45], [12, -10, -3, 0.35],
-                 [-4.5, 3, 3, 0.5], [-24, 3, -18, 1.6],   // the first sits in the empty space left of the room
-                  [20, -2, -26, 1.3], [-30, -6, 6, 1.1]];
+                 [-10, 1, 7, 0.55], [-24, 3, -18, 1.6],   // the first sits in the empty space left of the room, well clear of it
+                  [20, -2, -26, 1.3], [-30, -22, 6, 1.1]];
   const rocks = spots.map(([x, y, z, sz], i) => {
     const m = new THREE.Mesh(rock(i * 1.37 + 0.5), mat);
     m.position.set(x, y, z); m.scale.setScalar(sz); m.rotation.set(r() * 6, r() * 6, r() * 6); scene.add(m);
