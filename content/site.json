@@ -108,13 +108,23 @@
     "rug": "",
     "cv": "",
     "hologram": "",
-    "collage": [],
+    "collage": [
+      "",
+      "",
+      "",
+      "",
+      "images/stylized-bust.jpg"
+    ],
     "collageCrop": [
       null,
       null,
       null,
       null,
-      null
+      {
+        "x": 0.46894409937888204,
+        "y": 0,
+        "z": 1.07
+      }
     ]
   }
 }
