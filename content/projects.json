@@ -21,14 +21,15 @@
     },
     {
       "id": "stylized-bust",
-      "title": "Stylized character bust",
+      "title": "Stylized character Sculpt",
       "section": "featured",
       "cover": "images/stylized-bust.jpg",
       "images": [
-        "images/stylized-bust.jpg"
+        "images/stylized-bust.jpg",
+        "images/stylized-bust-front.jpg"
       ],
-      "summary": "A sculpting study of an original stylized boy.",
-      "story": "Part of learning sculpting: big simple shapes, readable features and appeal over detail.",
+      "summary": "First Sculpt from sculpting practice",
+      "story": "I Started learning the basics of sculpting, keeping everything simple and prioritizing character appeal than detail",
       "tools": [
         "Blender sculpt"
       ],
