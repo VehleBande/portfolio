@@ -31,9 +31,11 @@
       "summary": "First Sculpt from sculpting practice",
       "story": "I Started learning the basics of sculpting, keeping everything simple and prioritizing character appeal than detail",
       "tools": [
-        "Blender sculpt"
+        "Blender Sculpting",
+        "3d Sculpting"
       ],
-      "journey": []
+      "journey": [],
+      "video": "images/0001-0120.mp4"
     },
     {
       "id": "anvil",
