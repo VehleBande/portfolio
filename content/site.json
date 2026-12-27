@@ -111,14 +111,18 @@
     "collage": [
       "",
       "",
-      "",
+      "images/spider-man.jpg",
       "",
       "images/stylized-bust.jpg"
     ],
     "collageCrop": [
       null,
       null,
-      null,
+      {
+        "x": 0.5353484271494533,
+        "y": 0.6114827201783725,
+        "z": 1
+      },
       null,
       {
         "x": 0.46894409937888204,
